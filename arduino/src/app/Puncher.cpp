@@ -15,11 +15,6 @@
 #endif //ESP32
 #include <endian.h>
 
-//#define LOGGER
-#ifdef LOGGER
-#include "Logger.h"
-#endif
-
 namespace {
 
 #ifdef ESP32
@@ -44,33 +39,33 @@ int Puncher::Setup()
 #ifdef ESP32
     SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI, SPI_SS);
     mfrc522.PCD_Init();  // Init MFRC522 board.
+#endif
 
     bool signalled = false;
     while (true) {
+#ifdef ESP32
         // Test MFRC522 connectivity
         byte version = driver.PCD_ReadRegister(MFRC522Constants::VersionReg);
         Serial.printf("MFRC522 version=0x%02x\n", (int)version);
         if (version != 0x00 && version != 0xff) {
+#endif
             return 0;
+#ifdef ESP32
         }
+#endif
 
         if (!signalled) {
             signalled = true;
             _buzzer.SignalMFRCFail();
         }
 
-        vTaskDelay(pdMS_TO_TICKS(1000));
+        HAL::Delay(1000);
     }
-#endif //ESP32
 
     return 0;
 }
 
 namespace {
-
-#ifdef LOGGER
-Logger logger;
-#endif
 
 struct MifareClassic : AOP::IMifare
 {
@@ -81,11 +76,6 @@ struct MifareClassic : AOP::IMifare
 
     uint8_t AuthenticateSectorWithKeyA(uint8_t sector, const uint8_t *key) override
     {
-#ifdef LOGGER
-        logger.Out("A");
-        logger.Out(sector);
-        logger.Out("\r\n");
-#endif
 #ifdef ESP32
         auto firstBlock = sector * 4;
         auto status = mfrc522.PCD_Authenticate(
@@ -115,24 +105,13 @@ struct MifareClassic : AOP::IMifare
 
     uint8_t ReadBlock(uint8_t block, uint8_t *data, uint8_t &dataSize) override
     {
-#ifdef LOGGER
-        logger.Out("R");
-        logger.Out(block);
-        logger.Out(" ");
-#endif
 #ifdef ESP32
         auto status = mfrc522.MIFARE_Read(block, data, &dataSize);
         if (status) {
             Serial.print(F("Read failed: "));
             Serial.println(static_cast<int>(status));
         } else {
-#ifdef LOGGER
-            logger.Out(data, 16);
-#endif
         }
-#ifdef LOGGER
-        logger.Out("\r\n");
-#endif
         return status;
 #else
         return 0;
@@ -141,13 +120,6 @@ struct MifareClassic : AOP::IMifare
 
     uint8_t WriteBlock(uint8_t block, const uint8_t *data, uint8_t dataSize) override
     {
-#ifdef LOGGER
-        logger.Out("W");
-        logger.Out(block);
-        logger.Out(" ");
-        logger.Out(data, 16);
-        logger.Out("\r\n");
-#endif
 #ifdef ESP32
         auto status = mfrc522.MIFARE_Write(block, const_cast<uint8_t *>(data), IMifare::BLOCK_SIZE);
         if (status) {
@@ -237,27 +209,8 @@ ErrorCode Puncher::Punch()
     return res;
 }
 
-void Puncher::AntennaOn()
-{
-#ifdef ESP32
-    mfrc522.PCD_AntennaOn();
-#endif
-}
-
-void Puncher::AntennaOff()
-{
-#ifdef ESP32
-    mfrc522.PCD_AntennaOff();
-#endif
-}
-
 ErrorCode Puncher::DoPunch()
 {
-#ifdef LOGGER
-    logger.Clear();
-    Serial.println(F("----"));
-#endif
-
     struct Callback : AOP::PunchCard::ICallback
     {
         Operation &operation;
@@ -303,9 +256,6 @@ ErrorCode Puncher::DoPunch()
         OUT.Print(callback.card_id);
     }
     OUT.Println();
-#ifdef LOGGER
-    logger.Print();
-#endif
 
     if (res == ErrorCode::DUPLICATE_PUNCH)
         res = ErrorCode::OK;

@@ -14,9 +14,6 @@ public:
     int Setup();
     ErrorCode Punch();
 
-    void AntennaOff();
-    void AntennaOn();
-
 private:
     Settings &_settings;
     Operation &_operation;
