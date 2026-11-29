@@ -1,7 +1,6 @@
 #pragma once
 
-#include "OutMux.hpp"
-
+class OutMux;
 class Settings;
 class Shell;
 class Buzzer;

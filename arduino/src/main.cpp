@@ -14,9 +14,9 @@ Settings settings{buzzer};
 OutMux outMux;
 Shell shell{outMux, settings, buzzer};
 
+Bluetooth bluetooth{outMux, settings, shell};
 Network network{outMux, settings, shell, buzzer};
 #ifdef ESP32
-Bluetooth bluetooth{outMux, settings, shell};
 Operation operation{buzzer, settings, outMux, bluetooth, network};
 #endif //ESP32
 
@@ -53,8 +53,8 @@ void setup()
 
 #ifdef ESP32
     shell.SetOperation(&operation);
-    bluetooth.Setup();
 #endif
+    bluetooth.Setup();
 
 #if defined(ENABLE_WIFI) && ENABLE_WIFI
     network.Setup();

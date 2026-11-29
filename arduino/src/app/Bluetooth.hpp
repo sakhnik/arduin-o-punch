@@ -1,21 +1,19 @@
 #pragma once
 
-#ifdef ESP32
-#include "OutMux.hpp"
-#include "aop/RingBuffer.hpp"
-#include "hal/mutex.hpp"
-#include <freertos/FreeRTOS.h>
-#include <freertos/semphr.h>
-#include <atomic>
-
+class OutMux;
 class Settings;
 class Shell;
 
 class Bluetooth
-    : private OutMux::IClient
 {
 public:
+    static constexpr const char *SHELL_SERVICE_UUID = "16404bac-eab0-422c-955f-fb13799c00fa";
+    static constexpr const char *SHELL_STDIN_UUID   = "16404bac-eab1-422c-955f-fb13799c00fa";
+    static constexpr const char *SHELL_STDOUT_UUID  = "16404bac-eab2-422c-955f-fb13799c00fa";
+    static constexpr const char *USER_DESC_UUID     = "00002901-0000-1000-8000-00805f9b34fb";
+
     Bluetooth(OutMux &, Settings &, Shell &);
+    ~Bluetooth();
 
     void Setup();
     void SwitchOn();
@@ -23,24 +21,5 @@ public:
     unsigned GetInactivitySeconds();
 
 private:
-    OutMux &_outMux;
-    Settings &_settings;
-    Shell &_shell;
-    std::atomic<bool> _stopRequested{false};
-    AOP::RingBuffer<1024> _outBuffer;
-    std::atomic<unsigned long> _lastStdinTimeMs = 0;
-    HAL::Mutex _txMutex;
-    SemaphoreHandle_t _txSignal = nullptr;
-    TaskHandle_t _taskHandle = nullptr;
-    size_t _subscription_handle = -1;
-
-    static void _TaskEntry(void *arg);
-    void _Task();
-    bool _Start();
-    bool _Stop();
-
-    // MuxOut::IClient
-    void Write(const uint8_t *buffer, size_t size) override;
+    void *_impl = nullptr;
 };
-
-#endif //ESP32
