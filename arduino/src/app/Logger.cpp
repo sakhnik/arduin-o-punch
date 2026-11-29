@@ -1,6 +1,5 @@
 #include "Logger.hpp"
-
-#ifdef ESP32
+#include "Printer.hpp"
 
 namespace {
 constexpr const char *const DIGITS = "0123456789ABCDEF";
@@ -18,7 +17,7 @@ void Logger::Clear()
 
 void Logger::Print()
 {
-    Serial.println(buf.c_str());
+    OUT.Println(buf.c_str());
 }
 
 void Logger::Out(uint16_t num)
@@ -41,5 +40,3 @@ void Logger::Out(const uint8_t *data, uint8_t size)
         buf += DIGITS[data[i] & 0xF];
     }
 }
-
-#endif //ESP32

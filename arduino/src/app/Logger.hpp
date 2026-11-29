@@ -1,12 +1,11 @@
 #pragma once
 
-#ifdef ESP32
-
-#include <Arduino.h>
+#include <cstdint>
+#include <string>
 
 class Logger
 {
-    String buf;
+    std::string buf;
 
 public:
     Logger();
@@ -17,5 +16,3 @@ public:
     void Out(const char *s);
     void Out(const uint8_t *data, uint8_t size);
 };
-
-#endif //ESP32
