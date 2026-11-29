@@ -1,9 +1,11 @@
 #include "Stats.hpp"
 #include "OutMux.hpp"
+#include <cstdio>
 #include <endian.h>
 #include <array>
 #ifdef ESP32
 #include <esp_system.h>
+#endif
 
 void Stats::ToN()
 {
@@ -30,6 +32,7 @@ void Stats::Print(OutMux &outMux)
     outMux.Print("lastReset=");
     outMux.Print(lastResetReason);
     outMux.Print(" -> ");
+#ifdef ESP32
     switch (static_cast<esp_reset_reason_t>(lastResetReason)) {
     case ESP_RST_UNKNOWN: 	outMux.Print("UNKNOWN");    break;
     case ESP_RST_POWERON:   outMux.Print("POWERON");    break;
@@ -43,6 +46,7 @@ void Stats::Print(OutMux &outMux)
     case ESP_RST_BROWNOUT:  outMux.Print("BROWNOUT");   break;
     case ESP_RST_SDIO:      outMux.Print("SDIO");       break;
     }
+#endif
     outMux.Println();
 
     DumpTimeStats(outMux);
@@ -102,5 +106,3 @@ void Stats::DumpTimeStats(OutMux &outMux)
     outMux.Print(buf);
     outMux.Println(" mA");
 }
-
-#endif //ESP32

@@ -1,7 +1,5 @@
 #pragma once
 
-#ifdef ESP32
-
 #include "hal/mutex.hpp"
 #include "OperationMode.hpp"
 #include "Stats.hpp"
@@ -49,5 +47,3 @@ private:
     void EnterSleep();
     void EnsureSmallAwake(bool force = false);
 };
-
-#endif //ESP32

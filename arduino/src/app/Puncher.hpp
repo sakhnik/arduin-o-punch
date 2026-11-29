@@ -1,7 +1,5 @@
 #pragma once
 
-#ifdef ESP32
-
 #include "aop/ErrorCode.hpp"
 
 class Settings;
@@ -29,5 +27,3 @@ private:
     ErrorCode DoReadOut();
     ErrorCode DoFormat();
 };
-
-#endif //ESP32

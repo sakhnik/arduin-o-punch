@@ -1,5 +1,3 @@
-#ifdef ESP32
-
 #include "Puncher.hpp"
 #include "Settings.hpp"
 #include "aop/IMifare.hpp"
@@ -7,11 +5,14 @@
 #include "Buzzer.hpp"
 #include "Operation.hpp"
 #include "OutMux.hpp"
+#include "hal/time.hpp"
 #include "defs.h"
 
+#ifdef ESP32
 #include <MFRC522v2.h>
 #include <MFRC522DriverSPI.h>
 #include <MFRC522DriverPinSimple.h>
+#endif //ESP32
 #include <endian.h>
 
 //#define LOGGER
@@ -21,9 +22,11 @@
 
 namespace {
 
+#ifdef ESP32
 MFRC522DriverPinSimple ss_pin = SPI_SS;
 MFRC522DriverSPI driver{ss_pin}; // Create SPI driver.
 MFRC522 mfrc522{driver};  // Create MFRC522 instance.
+#endif //ESP32
 unsigned long lastPunchTimeMs = 0;
 
 } //namespace;
@@ -38,6 +41,7 @@ Puncher::Puncher(Settings &settings, Operation &operation, Buzzer &buzzer, OutMu
 
 int Puncher::Setup()
 {
+#ifdef ESP32
     SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI, SPI_SS);
     mfrc522.PCD_Init();  // Init MFRC522 board.
 
@@ -57,6 +61,7 @@ int Puncher::Setup()
 
         vTaskDelay(pdMS_TO_TICKS(1000));
     }
+#endif //ESP32
 
     return 0;
 }
@@ -69,13 +74,6 @@ Logger logger;
 
 struct MifareClassic : AOP::IMifare
 {
-    MFRC522 &mfrc522;
-
-    MifareClassic(MFRC522 &mfrc522)
-        : mfrc522{mfrc522}
-    {
-    }
-
     uint8_t BlockToSector(uint8_t block) const override
     {
         return block / 4;
@@ -88,6 +86,7 @@ struct MifareClassic : AOP::IMifare
         logger.Out(sector);
         logger.Out("\r\n");
 #endif
+#ifdef ESP32
         auto firstBlock = sector * 4;
         auto status = mfrc522.PCD_Authenticate(
                           MFRC522Constants::PICC_Command::PICC_CMD_MF_AUTH_KEY_A,
@@ -109,6 +108,9 @@ struct MifareClassic : AOP::IMifare
             }
         }
         return status;
+#else
+        return 0;
+#endif
     }
 
     uint8_t ReadBlock(uint8_t block, uint8_t *data, uint8_t &dataSize) override
@@ -118,6 +120,7 @@ struct MifareClassic : AOP::IMifare
         logger.Out(block);
         logger.Out(" ");
 #endif
+#ifdef ESP32
         auto status = mfrc522.MIFARE_Read(block, data, &dataSize);
         if (status) {
             Serial.print(F("Read failed: "));
@@ -131,6 +134,9 @@ struct MifareClassic : AOP::IMifare
         logger.Out("\r\n");
 #endif
         return status;
+#else
+        return 0;
+#endif
     }
 
     uint8_t WriteBlock(uint8_t block, const uint8_t *data, uint8_t dataSize) override
@@ -142,12 +148,16 @@ struct MifareClassic : AOP::IMifare
         logger.Out(data, 16);
         logger.Out("\r\n");
 #endif
+#ifdef ESP32
         auto status = mfrc522.MIFARE_Write(block, const_cast<uint8_t *>(data), IMifare::BLOCK_SIZE);
         if (status) {
             Serial.print(F("Write failed: "));
             Serial.println(static_cast<int>(status));
         }
         return status;
+#else
+        return 0;
+#endif
     }
 };
 
@@ -159,8 +169,10 @@ ErrorCode Puncher::Punch()
     static int loopCount = 0;
     if (++loopCount > 100 && _buzzer.IsIdle()) {
         loopCount = 0;
+#ifdef ESP32
         mfrc522.PCD_Reset();
         mfrc522.PCD_Init();
+#endif
     }
 
     auto getInhibitTimeMs = [this]() {
@@ -175,11 +187,12 @@ ErrorCode Puncher::Punch()
     };
 
     // Throttle card processing when formatting and reading out
-    auto now = millis();
+    auto now = HAL::Millis();
     if (now - lastPunchTimeMs < getInhibitTimeMs()) {
         return ErrorCode::NO_CARD;
     }
 
+#ifdef ESP32
     // Reset the loop if no new card present on the sensor/reader. This saves the entire process when idle.
     if (!mfrc522.PICC_IsNewCardPresent()) {
         return ErrorCode::NO_CARD;
@@ -194,6 +207,9 @@ ErrorCode Puncher::Punch()
         mfrc522.PICC_HaltA();
         return ErrorCode::WRONG_CARD;
     }
+#else
+    return ErrorCode::NO_CARD;
+#endif
 
     ErrorCode res = ErrorCode::OK;
 
@@ -209,8 +225,10 @@ ErrorCode Puncher::Punch()
         break;
     }
 
+#ifdef ESP32
     mfrc522.PICC_HaltA();
     mfrc522.PCD_StopCrypto1();
+#endif
 
     if (res == ErrorCode::OK) {
         lastPunchTimeMs = now;
@@ -221,12 +239,16 @@ ErrorCode Puncher::Punch()
 
 void Puncher::AntennaOn()
 {
+#ifdef ESP32
     mfrc522.PCD_AntennaOn();
+#endif
 }
 
 void Puncher::AntennaOff()
 {
+#ifdef ESP32
     mfrc522.PCD_AntennaOff();
+#endif
 }
 
 ErrorCode Puncher::DoPunch()
@@ -263,7 +285,7 @@ ErrorCode Puncher::DoPunch()
         }
     } callback{_operation};
 
-    MifareClassic mifareClassic{mfrc522};
+    MifareClassic mifareClassic;
     AOP::PunchCard punchCard{&mifareClassic, _settings.GetKey(), &callback};
     uint32_t timestamp = _settings.GetClock(nullptr) / 1000;
     AOP::Punch punch{_settings.GetId(), timestamp};
@@ -274,13 +296,13 @@ ErrorCode Puncher::DoPunch()
     }
     // The station could be configured to clear a card
     //auto res = punchCard.Clear();
-    Serial.print(F("Punch: "));
-    Serial.print(res.ToStr());
+    OUT.Print(F("Punch: "));
+    OUT.Print(res.ToStr());
     if (res == ErrorCode::OK || res == ErrorCode::DUPLICATE_PUNCH) {
-        Serial.print(F(" card="));
-        Serial.print(callback.card_id);
+        OUT.Print(F(" card="));
+        OUT.Print(callback.card_id);
     }
-    Serial.println();
+    OUT.Println();
 #ifdef LOGGER
     logger.Print();
 #endif
@@ -319,7 +341,7 @@ ErrorCode Puncher::DoReadOut()
 
     int maxCount = std::stoi(_settings.GetCardModeArg());
 
-    MifareClassic mifareClassic{mfrc522};
+    MifareClassic mifareClassic;
     AOP::PunchCard punchCard{&mifareClassic, _settings.GetKey(), &callback};
     std::vector<AOP::PunchCard::CardReadOut> out;
     auto res = punchCard.ReadOut(maxCount, out);
@@ -358,7 +380,7 @@ ErrorCode Puncher::DoFormat()
         _outMux.Print(F("card-clear "));
     }
 
-    MifareClassic mifareClassic{mfrc522};
+    MifareClassic mifareClassic;
     AOP::PunchCard punchCard{&mifareClassic, _settings.GetKey()};
     auto res = punchCard.Format(cardId, _settings.GetKnownKeys());
     if (res != ErrorCode::OK) {
@@ -371,5 +393,3 @@ ErrorCode Puncher::DoFormat()
     _outMux.Println();
     return ErrorCode::OK;
 }
-
-#endif //ESP32

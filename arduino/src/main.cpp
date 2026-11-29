@@ -7,7 +7,9 @@
 #include "app/OutMux.hpp"
 #include "app/Operation.hpp"
 #include "app/RtcLog.hpp"
+#include "Printer.hpp"
 #include "hal/serial.hpp"
+#include "hal/time.hpp"
 
 Buzzer buzzer;
 Settings settings{buzzer};
@@ -16,9 +18,7 @@ Shell shell{outMux, settings, buzzer};
 
 Bluetooth bluetooth{outMux, settings, shell};
 Network network{outMux, settings, shell, buzzer};
-#ifdef ESP32
 Operation operation{buzzer, settings, outMux, bluetooth, network};
-#endif //ESP32
 
 void setup()
 {
@@ -31,16 +31,14 @@ void setup()
     buzzer.Setup();
     settings.Setup();
 
-#ifdef ESP32
     if (operation.Setup()) {
         while (true) {
-            vTaskDelay(pdMS_TO_TICKS(1000));
-            Serial.println(F("Failed to initialize"));
+            HAL::Delay(1000);
+            OUT.Println(F("Failed to initialize"));
         }
     }
 
     settings.SetupLate();
-#endif
 
     bool initialization_ok = true;
 
@@ -51,18 +49,14 @@ void setup()
 
     shell.Setup();
 
-#ifdef ESP32
     shell.SetOperation(&operation);
-#endif
     bluetooth.Setup();
 
 #if defined(ENABLE_WIFI) && ENABLE_WIFI
     network.Setup();
 #endif
 
-#ifdef ESP32
     operation.SetupLate();
-#endif //ESP32
 
     if (initialization_ok) {
 #ifdef ESP32
@@ -84,15 +78,11 @@ void loop()
         auto ch = HAL::Serial::Read();
         if (0 < ch && ch < 0xf0) {
             shell.PutChar(ch);
-#ifdef ESP32
             operation.TransitionToActive();
-#endif
         }
     }
 
-#ifdef ESP32
     operation.Loop();
-#endif //ESP32
 }
 
 #ifdef ESP32
