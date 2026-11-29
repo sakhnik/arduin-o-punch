@@ -12,7 +12,7 @@ class Puncher
 public:
     Puncher(Settings &, Operation &, Buzzer &, OutMux &);
     int Setup();
-    ErrorCode Punch();
+    AOP::ErrorCode Punch();
 
 private:
     Settings &_settings;
@@ -20,7 +20,7 @@ private:
     Buzzer &_buzzer;
     OutMux &_outMux;
 
-    ErrorCode DoPunch();
-    ErrorCode DoReadOut();
-    ErrorCode DoFormat();
+    AOP::ErrorCode DoPunch();
+    AOP::ErrorCode DoReadOut();
+    AOP::ErrorCode DoFormat();
 };

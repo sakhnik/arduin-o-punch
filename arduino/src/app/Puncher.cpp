@@ -1,27 +1,16 @@
 #include "Puncher.hpp"
 #include "Settings.hpp"
-#include "aop/IMifare.hpp"
 #include "aop/PunchCard.hpp"
 #include "Buzzer.hpp"
 #include "Operation.hpp"
 #include "OutMux.hpp"
 #include "hal/time.hpp"
-#include "defs.h"
+#include "hal/mifare.hpp"
 
-#ifdef ESP32
-#include <MFRC522v2.h>
-#include <MFRC522DriverSPI.h>
-#include <MFRC522DriverPinSimple.h>
-#endif //ESP32
 #include <endian.h>
 
 namespace {
 
-#ifdef ESP32
-MFRC522DriverPinSimple ss_pin = SPI_SS;
-MFRC522DriverSPI driver{ss_pin}; // Create SPI driver.
-MFRC522 mfrc522{driver};  // Create MFRC522 instance.
-#endif //ESP32
 unsigned long lastPunchTimeMs = 0;
 
 } //namespace;
@@ -36,115 +25,27 @@ Puncher::Puncher(Settings &settings, Operation &operation, Buzzer &buzzer, OutMu
 
 int Puncher::Setup()
 {
-#ifdef ESP32
-    SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI, SPI_SS);
-    mfrc522.PCD_Init();  // Init MFRC522 board.
-#endif
+    HAL::Mifare::Setup();
 
     bool signalled = false;
-    while (true) {
-#ifdef ESP32
-        // Test MFRC522 connectivity
-        byte version = driver.PCD_ReadRegister(MFRC522Constants::VersionReg);
-        Serial.printf("MFRC522 version=0x%02x\n", (int)version);
-        if (version != 0x00 && version != 0xff) {
-#endif
-            return 0;
-#ifdef ESP32
-        }
-#endif
-
+    while (!HAL::Mifare::SelfCheck()) {
         if (!signalled) {
             signalled = true;
             _buzzer.SignalMFRCFail();
         }
-
         HAL::Delay(1000);
     }
 
     return 0;
 }
 
-namespace {
-
-struct MifareClassic : AOP::IMifare
-{
-    uint8_t BlockToSector(uint8_t block) const override
-    {
-        return block / 4;
-    }
-
-    uint8_t AuthenticateSectorWithKeyA(uint8_t sector, const uint8_t *key) override
-    {
-#ifdef ESP32
-        auto firstBlock = sector * 4;
-        auto status = mfrc522.PCD_Authenticate(
-                          MFRC522Constants::PICC_Command::PICC_CMD_MF_AUTH_KEY_A,
-                          firstBlock,
-                          (MFRC522Constants::MIFARE_Key *)key,
-                          &mfrc522.uid
-                      );
-        if (status != MFRC522Constants::StatusCode::STATUS_OK) {
-            //Serial.print(F("Auth failed: "));
-            //Serial.println(static_cast<int>(status));
-            // When the authentication fails, timeout happens and the card isn't available anymore.
-            mfrc522.PICC_HaltA();
-            mfrc522.PCD_StopCrypto1();
-
-            // Re-select card
-            if (!mfrc522.PICC_IsNewCardPresent() ||
-                !mfrc522.PICC_ReadCardSerial()) {
-                Serial.println("Card lost");
-            }
-        }
-        return status;
-#else
-        return 0;
-#endif
-    }
-
-    uint8_t ReadBlock(uint8_t block, uint8_t *data, uint8_t &dataSize) override
-    {
-#ifdef ESP32
-        auto status = mfrc522.MIFARE_Read(block, data, &dataSize);
-        if (status) {
-            Serial.print(F("Read failed: "));
-            Serial.println(static_cast<int>(status));
-        } else {
-        }
-        return status;
-#else
-        return 0;
-#endif
-    }
-
-    uint8_t WriteBlock(uint8_t block, const uint8_t *data, uint8_t dataSize) override
-    {
-#ifdef ESP32
-        auto status = mfrc522.MIFARE_Write(block, const_cast<uint8_t *>(data), IMifare::BLOCK_SIZE);
-        if (status) {
-            Serial.print(F("Write failed: "));
-            Serial.println(static_cast<int>(status));
-        }
-        return status;
-#else
-        return 0;
-#endif
-    }
-};
-
-} //namespace;
-
-ErrorCode Puncher::Punch()
+AOP::ErrorCode Puncher::Punch()
 {
     // Soft reset the RFID chip periodically when the buzzer is silent to avoid distraction
     static int loopCount = 0;
     if (++loopCount > 100 && _buzzer.IsIdle()) {
         loopCount = 0;
-#ifdef ESP32
-        mfrc522.PCD_Reset();
-        mfrc522.PCD_Init();
-#endif
+        HAL::Mifare::Reset();
     }
 
     auto getInhibitTimeMs = [this]() {
@@ -161,29 +62,14 @@ ErrorCode Puncher::Punch()
     // Throttle card processing when formatting and reading out
     auto now = HAL::Millis();
     if (now - lastPunchTimeMs < getInhibitTimeMs()) {
-        return ErrorCode::NO_CARD;
+        return AOP::ErrorCode::NO_CARD;
     }
 
-#ifdef ESP32
-    // Reset the loop if no new card present on the sensor/reader. This saves the entire process when idle.
-    if (!mfrc522.PICC_IsNewCardPresent()) {
-        return ErrorCode::NO_CARD;
+    if (auto res = HAL::Mifare::DetectCard()) {
+        return res;
     }
 
-    // Select one of the cards.
-    if (!mfrc522.PICC_ReadCardSerial()) {
-        return ErrorCode::NO_SERIAL;
-    }
-
-    if (MFRC522Constants::PICC_TYPE_MIFARE_1K != mfrc522.PICC_GetType(mfrc522.uid.sak)) {
-        mfrc522.PICC_HaltA();
-        return ErrorCode::WRONG_CARD;
-    }
-#else
-    return ErrorCode::NO_CARD;
-#endif
-
-    ErrorCode res = ErrorCode::OK;
+    AOP::ErrorCode res = AOP::ErrorCode::OK;
 
     switch (_settings.GetActiveCardMode()) {
     case Settings::CardMode::Punch:
@@ -197,19 +83,16 @@ ErrorCode Puncher::Punch()
         break;
     }
 
-#ifdef ESP32
-    mfrc522.PICC_HaltA();
-    mfrc522.PCD_StopCrypto1();
-#endif
+    HAL::Mifare::StopCard();
 
-    if (res == ErrorCode::OK) {
+    if (res == AOP::ErrorCode::OK) {
         lastPunchTimeMs = now;
     }
 
     return res;
 }
 
-ErrorCode Puncher::DoPunch()
+AOP::ErrorCode Puncher::DoPunch()
 {
     struct Callback : AOP::PunchCard::ICallback
     {
@@ -238,12 +121,12 @@ ErrorCode Puncher::DoPunch()
         }
     } callback{_operation};
 
-    MifareClassic mifareClassic;
-    AOP::PunchCard punchCard{&mifareClassic, _settings.GetKey(), &callback};
+    auto *mifare = HAL::Mifare::Get();
+    AOP::PunchCard punchCard{mifare, _settings.GetKey(), &callback};
     uint32_t timestamp = _settings.GetClock(nullptr) / 1000;
     AOP::Punch punch{_settings.GetId(), timestamp};
     auto res = punchCard.Punch(punch);
-    if (res == ErrorCode::OK) {
+    if (res == AOP::ErrorCode::OK) {
         // If the punch was successful, record the card id.
         _settings.GetRecorder().Record(callback.card_id, timestamp);
     }
@@ -251,18 +134,18 @@ ErrorCode Puncher::DoPunch()
     //auto res = punchCard.Clear();
     OUT.Print(F("Punch: "));
     OUT.Print(res.ToStr());
-    if (res == ErrorCode::OK || res == ErrorCode::DUPLICATE_PUNCH) {
+    if (res == AOP::ErrorCode::OK || res == AOP::ErrorCode::DUPLICATE_PUNCH) {
         OUT.Print(F(" card="));
         OUT.Print(callback.card_id);
     }
     OUT.Println();
 
-    if (res == ErrorCode::DUPLICATE_PUNCH)
-        res = ErrorCode::OK;
+    if (res == AOP::ErrorCode::DUPLICATE_PUNCH)
+        res = AOP::ErrorCode::OK;
     return res;
 }
 
-ErrorCode Puncher::DoReadOut()
+AOP::ErrorCode Puncher::DoReadOut()
 {
     _buzzer.SignalDit();
 
@@ -291,11 +174,11 @@ ErrorCode Puncher::DoReadOut()
 
     int maxCount = std::stoi(_settings.GetCardModeArg());
 
-    MifareClassic mifareClassic;
-    AOP::PunchCard punchCard{&mifareClassic, _settings.GetKey(), &callback};
+    auto *mifare = HAL::Mifare::Get();
+    AOP::PunchCard punchCard{mifare, _settings.GetKey(), &callback};
     std::vector<AOP::PunchCard::CardReadOut> out;
     auto res = punchCard.ReadOut(maxCount, out);
-    if (res != ErrorCode::OK) {
+    if (res != AOP::ErrorCode::OK) {
         return res;
     }
     _outMux.Print(F("card-readout="));
@@ -312,10 +195,10 @@ ErrorCode Puncher::DoReadOut()
         }
     }
     _outMux.Println();
-    return ErrorCode::OK;
+    return AOP::ErrorCode::OK;
 }
 
-ErrorCode Puncher::DoFormat()
+AOP::ErrorCode Puncher::DoFormat()
 {
     _buzzer.SignalDit();
 
@@ -330,10 +213,10 @@ ErrorCode Puncher::DoFormat()
         _outMux.Print(F("card-clear "));
     }
 
-    MifareClassic mifareClassic;
-    AOP::PunchCard punchCard{&mifareClassic, _settings.GetKey()};
+    auto *mifare = HAL::Mifare::Get();
+    AOP::PunchCard punchCard{mifare, _settings.GetKey()};
     auto res = punchCard.Format(cardId, _settings.GetKnownKeys());
-    if (res != ErrorCode::OK) {
+    if (res != AOP::ErrorCode::OK) {
         _outMux.Print(F(" FAIL"));
         _outMux.Println(static_cast<int>(res));
         return res;
@@ -341,5 +224,5 @@ ErrorCode Puncher::DoFormat()
         _outMux.Println(F(" OK"));
     }
     _outMux.Println();
-    return ErrorCode::OK;
+    return AOP::ErrorCode::OK;
 }

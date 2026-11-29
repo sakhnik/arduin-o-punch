@@ -6,6 +6,8 @@
 # include <Arduino.h>
 #endif
 
+namespace AOP {
+
 struct ErrorCode
 {
     enum Error : uint8_t
@@ -40,11 +42,13 @@ struct ErrorCode
     const char* ToStr() const;
 };
 
+} //namespace AOP;
+
 #if defined(BUILD_TEST)
 
 #include <iostream>
 
-inline std::ostream& operator<<(std::ostream &os, ErrorCode e)
+inline std::ostream& operator<<(std::ostream &os, AOP::ErrorCode e)
 {
     return os << e.ToStr();
 }

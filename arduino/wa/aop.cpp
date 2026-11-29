@@ -141,8 +141,8 @@ public:
     {
         _mifare->ResetHighlights();
         auto res = AOP::PunchCard::Punch(AOP::Punch{stationId, timestamp});
-        if (res == ErrorCode::OK || res == ErrorCode::DUPLICATE_PUNCH) {
-            return ErrorCode::OK;
+        if (res == AOP::ErrorCode::OK || res == AOP::ErrorCode::DUPLICATE_PUNCH) {
+            return AOP::ErrorCode::OK;
         }
         return res;
     }

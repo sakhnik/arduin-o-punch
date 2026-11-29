@@ -4,6 +4,7 @@
 # include <MFRC522v2.h>
 #endif
 
+namespace AOP {
 namespace {
 
 char buf[4] = "";
@@ -55,3 +56,5 @@ const char* ErrorCode::ToStr() const
         return buf;
     }
 }
+
+} //namespace AOP;

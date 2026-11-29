@@ -139,13 +139,13 @@ void Operation::Loop()
             Serial.flush();
         }*/
 
-        if (res == ErrorCode::CARD_IS_FULL) {
+        if (res == AOP::ErrorCode::CARD_IS_FULL) {
             TransitionToActive();
             buzzer.SignalCardFull();
-        } else if (res == ErrorCode::SERVICE_CARD) {
+        } else if (res == AOP::ErrorCode::SERVICE_CARD) {
             TransitionToNext();
             EnsureSmallAwake();
-        } else if (res == ErrorCode::DEBUG_CARD) {
+        } else if (res == AOP::ErrorCode::DEBUG_CARD) {
             buzzer.ConfirmDebug();
         }
     }
