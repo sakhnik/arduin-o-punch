@@ -62,26 +62,23 @@ bool Task::Setup(
         return false;
     }
 
-    if (stack_size != 0) {
-        stack_size = std::max(
-            stack_size,
-            static_cast<size_t>(PTHREAD_STACK_MIN));
+    //if (stack_size != 0) {
+    //    if (sizeof(void *) > 4)
+    //        stack_size *= 2;
 
-        if (pthread_attr_setstacksize(&attr, stack_size) != 0) {
-            pthread_attr_destroy(&attr);
-            delete impl;
-            return false;
-        }
-    }
+    //    stack_size = std::max(stack_size, static_cast<size_t>(PTHREAD_STACK_MIN));
+
+    //    if (pthread_attr_setstacksize(&attr, stack_size) != 0) {
+    //        pthread_attr_destroy(&attr);
+    //        delete impl;
+    //        return false;
+    //    }
+    //}
 
     // Publish before the thread starts executing.
     _handle = impl;
 
-    int result = pthread_create(
-        &impl->thread,
-        &attr,
-        TaskTrampoline,
-        impl);
+    int result = pthread_create(&impl->thread, &attr, TaskTrampoline, impl);
 
     pthread_attr_destroy(&attr);
 
