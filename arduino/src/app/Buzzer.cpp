@@ -62,7 +62,7 @@ void Buzzer::TaskLoop()
 
             if (idx >= melody.interrupt_idx) {
                 Melody next;
-                if (!_queue.Receive(&next, 0)) {
+                if (_queue.Receive(&next, 0)) {
                     melody = next;
                     idx = 0;
                     state = true;
