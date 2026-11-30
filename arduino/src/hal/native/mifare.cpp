@@ -16,7 +16,6 @@
 //   CMD_AUTH_A (2)  payload: firstBlock, key[6]   reply status: MFRC522 status code
 //   CMD_READ   (3)  payload: block                reply status + 16 data bytes
 //   CMD_WRITE  (4)  payload: block, data[16]      reply status
-//   CMD_STOP   (5)  payload: -                    reply status (HaltA + StopCrypto1)
 
 #include "hal/mifare.hpp"
 
@@ -43,7 +42,6 @@ enum Cmd : uint8_t {
     CMD_AUTH_A = 2,
     CMD_READ = 3,
     CMD_WRITE = 4,
-    CMD_STOP = 5,
 };
 
 // Same numeric values as MFRC522Constants::StatusCode, so app code behaves identically.
@@ -59,7 +57,6 @@ constexpr uint8_t READ_SIZE = 16; // CRC bytes are not simulated
 
 int g_listen = -1;
 int g_client = -1;
-bool g_halted = false; // card was halted: invisible until it's removed and presented again
 
 struct Reply {
     uint8_t status;
@@ -137,19 +134,6 @@ bool ClientAlive()
     return true;
 }
 
-// Only one card at a time: extra connections are accepted and closed immediately.
-void RejectExtraClients()
-{
-    for (;;) {
-        int fd = accept(g_listen, nullptr, nullptr);
-        if (fd < 0) {
-            return;
-        }
-        printf("[mifare-sim] second card rejected (reader busy)\n");
-        close(fd);
-    }
-}
-
 } // namespace
 
 struct MifareClassic : AOP::IMifare
@@ -225,7 +209,6 @@ void Mifare::Setup()
     // i.e. forget the current card.
     if (g_listen >= 0) {
         DropClient();
-        g_halted = false;
         return;
     }
 
@@ -296,15 +279,7 @@ AOP::ErrorCode Mifare::DetectCard()
         timeval tv{IO_TIMEOUT_MS / 1000, (IO_TIMEOUT_MS % 1000) * 1000};
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
         g_client = fd;
-        g_halted = false;
         printf("[mifare-sim] card presented\n");
-    } else {
-        RejectExtraClients();
-    }
-
-    // A halted card does not answer REQA until it has been removed and presented again.
-    if (g_halted) {
-        return AOP::ErrorCode::NO_CARD;
     }
 
     Reply r;
@@ -322,7 +297,6 @@ AOP::ErrorCode Mifare::DetectCard()
     case 1:
         return AOP::ErrorCode::NO_SERIAL;
     default:
-        g_halted = true; // the real code halts wrong card types
         return AOP::ErrorCode::WRONG_CARD;
     }
 }
@@ -332,9 +306,7 @@ void Mifare::StopCard()
     if (g_client < 0) {
         return;
     }
-    Reply r;
-    Transact(CMD_STOP, nullptr, 0, r);
-    g_halted = true;
+    DropClient();
 }
 
 } // namespace HAL

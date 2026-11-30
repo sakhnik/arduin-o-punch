@@ -15,7 +15,7 @@ import os
 import socket
 import sys
 
-CMD_DETECT, CMD_AUTH_A, CMD_READ, CMD_WRITE, CMD_STOP = 1, 2, 3, 4, 5
+CMD_DETECT, CMD_AUTH_A, CMD_READ, CMD_WRITE = 1, 2, 3, 4
 
 # MFRC522 status codes (same as the firmware sees)
 ST_OK, ST_ERROR, ST_TIMEOUT, ST_INVALID, ST_NACK = 0, 1, 3, 6, 0xFF
@@ -23,7 +23,7 @@ ST_OK, ST_ERROR, ST_TIMEOUT, ST_INVALID, ST_NACK = 0, 1, 3, 6, 0xFF
 NUM_BLOCKS = 64
 DEFAULT_TRAILER = bytes.fromhex("FFFFFFFFFFFF" "FF078069" "FFFFFFFFFFFF")
 
-CMD_NAMES = {1: "DETECT", 2: "AUTH_A", 3: "READ", 4: "WRITE", 5: "STOP"}
+CMD_NAMES = {1: "DETECT", 2: "AUTH_A", 3: "READ", 4: "WRITE"}
 
 
 class Card:
@@ -97,10 +97,6 @@ class Card:
         self._save()
         return ST_OK, b""
 
-    def stop(self, _p):
-        self.auth_sector = None
-        return ST_OK, b""
-
 
 def recv_exact(sock, n):
     buf = b""
@@ -128,7 +124,6 @@ def main():
         CMD_AUTH_A: card.auth_a,
         CMD_READ: card.read,
         CMD_WRITE: card.write,
-        CMD_STOP: card.stop,
     }
 
     sock = socket.create_connection((args.host, args.port))
