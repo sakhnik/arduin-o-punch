@@ -48,6 +48,11 @@ void Buzzer::TaskLoop()
         bool state = true;
 
         while (true) {
+            if (!melody.sequence) {
+                HAL::GpioWrite(BUZZER_PIN, true);
+                break; // melody finished
+            }
+
             uint8_t duration = melody.sequence[idx];
 
             if (duration == 0) {
