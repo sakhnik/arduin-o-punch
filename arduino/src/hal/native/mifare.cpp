@@ -23,6 +23,7 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <sys/select.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -53,6 +54,7 @@ enum Status : uint8_t {
 };
 
 constexpr int IO_TIMEOUT_MS = 2000;
+constexpr int ACCEPT_WAIT_MS = 250; // how long DetectCard() blocks waiting for a card
 constexpr uint8_t READ_SIZE = 16; // CRC bytes are not simulated
 
 int g_listen = -1;
@@ -132,6 +134,19 @@ bool ClientAlive()
         return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR;
     }
     return true;
+}
+
+// Wait up to timeoutMs for an incoming connection; returns the new fd or -1.
+int AcceptWait(int timeoutMs)
+{
+    fd_set rfds;
+    FD_ZERO(&rfds);
+    FD_SET(g_listen, &rfds);
+    timeval tv{timeoutMs / 1000, (timeoutMs % 1000) * 1000};
+    if (select(g_listen + 1, &rfds, nullptr, nullptr, &tv) <= 0) {
+        return -1;
+    }
+    return accept(g_listen, nullptr, nullptr); // listening socket is non-blocking
 }
 
 } // namespace
@@ -270,7 +285,7 @@ AOP::ErrorCode Mifare::DetectCard()
     }
 
     if (g_client < 0) {
-        int fd = accept(g_listen, nullptr, nullptr);
+        int fd = AcceptWait(ACCEPT_WAIT_MS);
         if (fd < 0) {
             return AOP::ErrorCode::NO_CARD;
         }
