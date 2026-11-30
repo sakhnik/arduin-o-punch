@@ -51,9 +51,6 @@ bool Queue::Receive(void *item, uint32_t timeout_ms)
         ? portMAX_DELAY
         : pdMS_TO_TICKS(timeout_ms);
 
-    if (timeout_ms != 0 && timeout_ms != WaitForever && timeout == 0)
-        timeout = 1;
-
     return xQueueReceive(static_cast<QueueHandle_t>(_handle), item, timeout) == pdTRUE;
 }
 

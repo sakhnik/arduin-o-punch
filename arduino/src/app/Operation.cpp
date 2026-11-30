@@ -4,18 +4,12 @@
 #include "Settings.hpp"
 #include "Bluetooth.hpp"
 #include "Network.hpp"
-#include "CpuFreq.hpp"
-#include "defs.h"
 #include "ActivityCounter.hpp"
 #include "RtcLog.hpp"
 #include "hal/rtc.hpp"
 #include "hal/time.hpp"
-#include "hal/gpio.hpp"
+#include "hal/platform.hpp"
 #ifdef ESP32
-#include <SPI.h>
-#include <Wire.h>
-#include <esp_sleep.h>
-#include <driver/gpio.h>
 #include <Preferences.h>
 #endif
 
@@ -24,9 +18,6 @@ namespace {
 #ifdef ESP32
 Preferences prefs;
 #endif
-
-// Hold some pins in the high state during sleep to keep RFC522 and DS3231 switched off and to avoid parasitic current
-static constexpr const int HIGH_PINS[] = {MOSFET_PIN, BUZZER_PIN};
 
 constexpr const int TIME_TO_SLEEP_MS = 500;
 
@@ -48,18 +39,7 @@ Operation::Operation(Buzzer &buzzer, Settings &settings, OutMux &outMux, Bluetoo
 
 int Operation::Setup()
 {
-#ifdef ESP32
-    gpio_deep_sleep_hold_dis();
-    for (int pin : HIGH_PINS) {
-        gpio_hold_dis(static_cast<gpio_num_t>(pin));
-    }
-
-    pinMode(MOSFET_PIN, OUTPUT);
-    pinMode(WAKEUP_PIN, INPUT_PULLUP);
-
-    // Power on the RFID reader
-    digitalWrite(MOSFET_PIN, LOW);
-#endif
+    HAL::Platform::Setup();
 
     if (!HAL::RTC::Setup()) {
         OUT.Println("Couldn't find RTC");
@@ -95,13 +75,7 @@ int Operation::Setup()
 void Operation::SetupLate()
 {
     if (!settings.IsKeyDefault()) {
-#ifdef ESP32
-        // Set the CPU frequency to 10 MHz for power optimization
-        setCpuFrequencyMhz(10);
-        OUT.Print(F("CPU Frequency: "));
-        OUT.Print(getCpuFrequencyMhz());
-        OUT.Println(F(" MHz"));
-#endif
+        HAL::Platform::SetPowerNormal();
 
         // Transition to the default mode and record the time in the sleep/previous mode
         TransitionTo(Mode::Eco, /*silent=*/true);
@@ -210,17 +184,13 @@ void Operation::TransitionTo(Mode nextMode, bool silent)
     switch (mode) {
     case Mode::Active:
     case Mode::Eco:
-#ifdef ESP32
-        SetCpuFreq(10);
-#endif
+        HAL::Platform::SetPowerNormal();
         if (!silent) {
             buzzer.SignalOk();
         }
         break;
     case Mode::BLE:
-#ifdef ESP32
-        SetCpuFreq(80);
-#endif
+        HAL::Platform::SetPowerRadio();
         if (!silent) {
             buzzer.SignalBluetooth();
         }
@@ -228,9 +198,7 @@ void Operation::TransitionTo(Mode nextMode, bool silent)
         break;
 #if defined(ENABLE_WIFI) && ENABLE_WIFI
     case Mode::WiFi:
-#ifdef ESP32
-        SetCpuFreq(80);
-#endif
+        HAL::Platform::SetPowerRadio();
         // It takes a second or so to initialize WiFi. The CPU will be busy.
         // Play a confirmation melody only after that to avoid distortion.
         network.SwitchOn();
@@ -257,39 +225,8 @@ void Operation::EnterSleep()
     prefs.end();
 #endif
 
-#ifdef ESP32
-    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
-    esp_deep_sleep_enable_gpio_wakeup(1ULL << WAKEUP_PIN, ESP_GPIO_WAKEUP_GPIO_LOW);
+    HAL::Platform::DeepSleep();
 
-    // stop buses
-    SPI.end();
-    Wire.end();
-
-    // Configure high impedance state for the I²C and SPI
-    auto high_z = [](int pin) {
-        gpio_set_direction((gpio_num_t)pin, GPIO_MODE_DISABLE);
-        gpio_set_pull_mode((gpio_num_t)pin, GPIO_FLOATING);
-    };
-
-    high_z(SPI_MOSI);
-    high_z(SPI_MISO);
-    high_z(SPI_SCK);
-    high_z(SPI_SS);
-    high_z(I2C_SDA);
-    high_z(I2C_SCL);
-
-    for (int pin : HIGH_PINS) {
-        pinMode(pin, OUTPUT);
-        digitalWrite(pin, HIGH);
-        gpio_hold_en(static_cast<gpio_num_t>(pin));
-    }
-
-    // Enable the pins hold
-    gpio_deep_sleep_hold_en();
-
-    delay(100);
-    esp_deep_sleep_start();
-#endif
     // Should never reach!
     prevCardTimeMs = HAL::Millis();
 }
@@ -342,12 +279,7 @@ bool Operation::CheckSnooze()
     }
 
     if (mode == Mode::Eco && !ActivityCounter::Instance().IsBusy()) {
-        HAL::GpioWrite(MOSFET_PIN, true);
-#ifdef ESP32
-        esp_sleep_enable_timer_wakeup(TIME_TO_SLEEP_MS * 1000ull);
-        esp_light_sleep_start();
-#endif
-        HAL::GpioWrite(MOSFET_PIN, false);
+        HAL::Platform::LightSleep(TIME_TO_SLEEP_MS);
         HAL::Delay(50);
         // Did snooze, need to reset the puncher
         return true;

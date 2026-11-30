@@ -10,6 +10,7 @@
 #include "Printer.hpp"
 #include "hal/serial.hpp"
 #include "hal/time.hpp"
+#include "hal/platform.hpp"
 
 Buzzer buzzer;
 Settings settings{buzzer};
@@ -59,15 +60,11 @@ void setup()
     operation.SetupLate();
 
     if (initialization_ok) {
-#ifdef ESP32
-        if (esp_reset_reason() == ESP_RST_DEEPSLEEP) {
+        if (HAL::Platform::WasResetWakeup()) {
             buzzer.SignalE();
         } else {
-#endif
             buzzer.SignalOk();
-#ifdef ESP32
         }
-#endif
     }
 }
 
@@ -85,8 +82,7 @@ void loop()
     operation.Loop();
 }
 
-#ifdef ESP32
-#else
+#ifdef NATIVE
 
 #include <unistd.h>
 
@@ -100,4 +96,4 @@ int main(int argc, char *argv[])
     return 0;
 }
 
-#endif //ESP32
+#endif //NATIVE

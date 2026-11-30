@@ -115,8 +115,7 @@ bool Queue::Receive(void *item, uint32_t timeout_ms)
 
     if (timeout_ms == WaitForever) {
         impl->not_empty.wait(lock, ready);
-    } else if (!impl->not_empty.wait_for(
-                   lock, std::chrono::milliseconds(timeout_ms), ready)) {
+    } else if (!impl->not_empty.wait_for(lock, std::chrono::milliseconds(timeout_ms), ready)) {
         return false;
     }
 
