@@ -5,7 +5,6 @@
 #include "Bluetooth.hpp"
 #include "Network.hpp"
 #include "ActivityCounter.hpp"
-#include "RtcLog.hpp"
 #include "hal/rtc.hpp"
 #include "hal/time.hpp"
 #include "hal/platform.hpp"
@@ -50,8 +49,8 @@ int Operation::Setup()
     if (puncher.Setup())
         return -1;
 
+    if (HAL::Platform::HasBootLog()) {
 #ifdef ESP32
-    if (RtcLog::IsReliable()) {
         // Restore the previous mode to preserve the accurate statistics
         prefs.begin(PREF_STATS, true);
         prevTransitionTime = prefs.getULong(PREF_PREV_TRANSITION, HAL::RTC::Now().ToUnix());
@@ -61,12 +60,10 @@ int Operation::Setup()
         }
         prefs.getBytes(PREF_TIMES, timeStats.data(), sizeof(timeStats));
         prefs.end();
+#endif
     } else {
-#endif
         prevTransitionTime = HAL::RTC::Now().ToUnix();
-#ifdef ESP32
     }
-#endif
 
     prevCardTimeMs = HAL::Millis();
     return 0;
@@ -297,11 +294,7 @@ void Operation::ResetStats()
 
 Stats Operation::GetStats()
 {
-    Stats stats;
-#ifdef ESP32
-    stats.bootCount = RtcLog::bootCount;
-    stats.lastResetReason = RtcLog::lastReset;
-#endif
+    Stats stats{HAL::Platform::GetBootLog()};
 
     auto now = HAL::RTC::Now().ToUnix();
     {

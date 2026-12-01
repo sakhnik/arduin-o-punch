@@ -36,4 +36,14 @@ bool Platform::WasResetWakeup()
     return went_to_sleep;
 }
 
+bool Platform::HasBootLog()
+{
+    return false;
+}
+
+Platform::BootLog Platform::GetBootLog()
+{
+    return {1, 0};
+}
+
 } //namespace HAL;

@@ -6,7 +6,6 @@
 #include "app/Network.hpp"
 #include "app/OutMux.hpp"
 #include "app/Operation.hpp"
-#include "app/RtcLog.hpp"
 #include "Printer.hpp"
 #include "hal/serial.hpp"
 #include "hal/time.hpp"
@@ -23,10 +22,6 @@ Operation operation{buzzer, settings, outMux, bluetooth, network};
 
 void setup()
 {
-#ifdef ESP32
-    RtcLog::Init();
-
-#endif //ESP32
     HAL::Serial::Setup();
 
     buzzer.Setup();

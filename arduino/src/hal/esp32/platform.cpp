@@ -4,6 +4,7 @@
 #include <SPI.h>
 #include <Wire.h>
 #include <esp_sleep.h>
+#include <esp_system.h>
 #include <driver/gpio.h>
 
 namespace HAL {
@@ -82,6 +83,45 @@ void Platform::LightSleep(int timeMs)
 bool Platform::WasResetWakeup()
 {
     return esp_reset_reason() == ESP_RST_DEEPSLEEP;
+}
+
+namespace {
+
+static RTC_DATA_ATTR uint32_t magic;
+static RTC_DATA_ATTR uint32_t bootCount;
+static RTC_DATA_ATTR uint32_t lastResetReason;
+
+struct RtcLog
+{
+public:
+    RtcLog()
+    {
+        isRTCReliable = magic == 0xCAFEBABE;
+        if (!isRTCReliable) {
+            bootCount = 0;
+            magic = 0xCAFEBABE;
+        }
+
+        ++bootCount;
+        lastResetReason = esp_reset_reason();
+    }
+
+    bool IsReliable() { return isRTCReliable; }
+
+private:
+    bool isRTCReliable = false;
+} RTC_LOG;
+
+} //namespace;
+
+bool Platform::HasBootLog()
+{
+    return RTC_LOG.IsReliable();
+}
+
+Platform::BootLog Platform::GetBootLog()
+{
+    return {bootCount, lastResetReason};
 }
 
 } //namespace HAL;

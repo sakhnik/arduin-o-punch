@@ -1,5 +1,5 @@
 #include "Network.hpp"
-#ifdef ESP32
+#if defined(ESP32)
 # include "../esp32/Network.hpp"
 #elif defined(NATIVE)
 # include "../native/Network.hpp"
