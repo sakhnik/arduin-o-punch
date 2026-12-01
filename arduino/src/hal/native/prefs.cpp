@@ -113,15 +113,19 @@ static void WriteValue(
 uint8_t Prefs::GetU8(const char *key, uint8_t def)
 {
     uint8_t val;
-    return ReadValue(name, key, &val, sizeof(val))
-        ? val : def;
+    return ReadValue(name, key, &val, sizeof(val)) ? val : def;
 }
 
 uint16_t Prefs::GetU16(const char *key, uint16_t def)
 {
     uint16_t val;
-    return ReadValue(name, key, &val, sizeof(val))
-        ? val : def;
+    return ReadValue(name, key, &val, sizeof(val)) ? val : def;
+}
+
+uint32_t Prefs::GetU32(const char *key, uint32_t def)
+{
+    uint32_t val;
+    return ReadValue(name, key, &val, sizeof(val)) ? val : def;
 }
 
 void Prefs::GetBytes(const char *key, uint8_t *data, size_t size)
@@ -153,6 +157,11 @@ void Prefs::PutU8(const char *key, uint8_t val)
 }
 
 void Prefs::PutU16(const char *key, uint16_t val)
+{
+    WriteValue(name, key, &val, sizeof(val));
+}
+
+void Prefs::PutU32(const char *key, uint32_t val)
 {
     WriteValue(name, key, &val, sizeof(val));
 }

@@ -8,15 +8,9 @@
 #include "hal/rtc.hpp"
 #include "hal/time.hpp"
 #include "hal/platform.hpp"
-#ifdef ESP32
-#include <Preferences.h>
-#endif
+#include "hal/prefs.hpp"
 
 namespace {
-
-#ifdef ESP32
-Preferences prefs;
-#endif
 
 constexpr const int TIME_TO_SLEEP_MS = 500;
 
@@ -50,17 +44,14 @@ int Operation::Setup()
         return -1;
 
     if (HAL::Platform::HasBootLog()) {
-#ifdef ESP32
         // Restore the previous mode to preserve the accurate statistics
-        prefs.begin(PREF_STATS, true);
-        prevTransitionTime = prefs.getULong(PREF_PREV_TRANSITION, HAL::RTC::Now().ToUnix());
-        auto prevMode = prefs.getInt(PREF_PREV_MODE, static_cast<int>(Mode::Sleep));
-        if (prevMode < static_cast<int>(Mode::Count)) {
+        HAL::Prefs prefs(PREF_STATS, true);
+        prevTransitionTime = prefs.GetU32(PREF_PREV_TRANSITION, HAL::RTC::Now().ToUnix());
+        auto prevMode = prefs.GetU8(PREF_PREV_MODE, static_cast<uint8_t>(Mode::Sleep));
+        if (prevMode < static_cast<uint8_t>(Mode::Count)) {
             mode = static_cast<Mode>(prevMode);
         }
-        prefs.getBytes(PREF_TIMES, timeStats.data(), sizeof(timeStats));
-        prefs.end();
-#endif
+        prefs.GetBytes(PREF_TIMES, reinterpret_cast<uint8_t *>(timeStats.data()), sizeof(timeStats));
     } else {
         prevTransitionTime = HAL::RTC::Now().ToUnix();
     }
@@ -168,12 +159,9 @@ void Operation::TransitionTo(Mode nextMode, bool silent)
         HAL::LockGuard lock{mutex};
         timeStats[static_cast<size_t>(mode)] += now - prevTransitionTime;
         prevTransitionTime = now;
-#ifdef ESP32
-        prefs.begin(PREF_STATS, false);
-        prefs.putULong(PREF_PREV_TRANSITION, now);
-        prefs.putInt(PREF_PREV_MODE, static_cast<int>(nextMode));
-        prefs.end();
-#endif
+        HAL::Prefs prefs(PREF_STATS, false);
+        prefs.PutU32(PREF_PREV_TRANSITION, now);
+        prefs.PutU8(PREF_PREV_MODE, static_cast<uint8_t>(nextMode));
     }
 
     mode = nextMode;
@@ -215,12 +203,9 @@ void Operation::TransitionTo(Mode nextMode, bool silent)
 
 void Operation::EnterSleep()
 {
-#ifdef ESP32
-    prefs.begin(PREF_STATS, false);
-    prefs.putULong(PREF_PREV_TRANSITION, prevTransitionTime);
-    prefs.putBytes(PREF_TIMES, timeStats.data(), sizeof(timeStats));
-    prefs.end();
-#endif
+    HAL::Prefs prefs(PREF_STATS, false);
+    prefs.PutU32(PREF_PREV_TRANSITION, prevTransitionTime);
+    prefs.PutBytes(PREF_TIMES, reinterpret_cast<const uint8_t *>(timeStats.data()), sizeof(timeStats));
 
     HAL::Platform::DeepSleep();
 

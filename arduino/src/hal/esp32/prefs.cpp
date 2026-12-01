@@ -25,6 +25,11 @@ uint16_t Prefs::GetU16(const char *key, uint16_t def)
     return prefs.getUShort(key, def);
 }
 
+uint32_t Prefs::GetU32(const char *key, uint32_t def)
+{
+    return prefs.getULong(key, def);
+}
+
 void Prefs::GetBytes(const char *key, uint8_t *data, size_t size)
 {
     prefs.getBytes(key, data, size);
@@ -48,6 +53,11 @@ void Prefs::PutU8(const char *key, uint8_t val)
 void Prefs::PutU16(const char *key, uint16_t val)
 {
     prefs.putUShort(key, val);
+}
+
+void Prefs::PutU32(const char *key, uint32_t val)
+{
+    prefs.putULong(key, val);
 }
 
 void Prefs::PutBytes(const char *key, const uint8_t *data, size_t size)
