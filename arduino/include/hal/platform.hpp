@@ -17,7 +17,7 @@ public:
     struct BootLog
     {
         uint32_t bootCount;
-        uint32_t lastResetReason;
+        const char *lastResetReason;
     };
 
     static bool HasBootLog();

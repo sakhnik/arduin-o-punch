@@ -43,7 +43,7 @@ bool Platform::HasBootLog()
 
 Platform::BootLog Platform::GetBootLog()
 {
-    return {1, 0};
+    return {1, "UNKNOWN"};
 }
 
 } //namespace HAL;

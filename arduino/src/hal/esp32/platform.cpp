@@ -121,7 +121,23 @@ bool Platform::HasBootLog()
 
 Platform::BootLog Platform::GetBootLog()
 {
-    return {bootCount, lastResetReason};
+    BootLog log;
+    log.bootCount = bootCount;
+
+    switch (static_cast<esp_reset_reason_t>(lastResetReason)) {
+    case ESP_RST_UNKNOWN: 	log.lastResetReason = "UNKNOWN";    break;
+    case ESP_RST_POWERON:   log.lastResetReason = "POWERON";    break;
+    case ESP_RST_EXT:       log.lastResetReason = "EXT";        break;
+    case ESP_RST_SW:        log.lastResetReason = "SW";         break;
+    case ESP_RST_PANIC:     log.lastResetReason = "PANIC";      break;
+    case ESP_RST_INT_WDT:   log.lastResetReason = "INT_WDT"; 	break;
+    case ESP_RST_TASK_WDT:  log.lastResetReason = "TASK_WDT"; 	break;
+    case ESP_RST_WDT:       log.lastResetReason = "WDT";        break;
+    case ESP_RST_DEEPSLEEP: log.lastResetReason = "DEEPSLEEP";  break;
+    case ESP_RST_BROWNOUT:  log.lastResetReason = "BROWNOUT";   break;
+    case ESP_RST_SDIO:      log.lastResetReason = "SDIO";       break;
+    }
+    return log;
 }
 
 } //namespace HAL;

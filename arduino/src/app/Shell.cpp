@@ -291,16 +291,12 @@ void Shell::_Process(std::string_view buffer)
     } else if (StartsWith(buffer, "known-keys")) {
         _PrintKnownKeys();
     } else if (_operation && StartsWith(buffer, "stats-reset")) {
-#ifdef ESP32
         _operation->ResetStats();
         auto stats = _operation->GetStats();
         stats.Print(_outMux);
-#endif
     } else if (_operation && StartsWith(buffer, "log") || StartsWith(buffer, "stats")) {
-#ifdef ESP32
         auto stats = _operation->GetStats();
         stats.Print(_outMux);
-#endif
     } else {
         if (buffer[0] != '\r' && buffer[0] != '\n') {
             _outMux.Print(F("Unknown command: "));

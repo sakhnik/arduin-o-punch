@@ -3,9 +3,6 @@
 #include <cstdio>
 #include <endian.h>
 #include <array>
-#ifdef ESP32
-#include <esp_system.h>
-#endif
 
 void Stats::ToN()
 {
@@ -30,24 +27,7 @@ void Stats::Print(OutMux &outMux)
     outMux.Print("bootCount=");
     outMux.Println(bootCount);
     outMux.Print("lastReset=");
-    outMux.Print(lastResetReason);
-    outMux.Print(" -> ");
-#ifdef ESP32
-    switch (static_cast<esp_reset_reason_t>(lastResetReason)) {
-    case ESP_RST_UNKNOWN: 	outMux.Print("UNKNOWN");    break;
-    case ESP_RST_POWERON:   outMux.Print("POWERON");    break;
-    case ESP_RST_EXT:       outMux.Print("EXT");        break;
-    case ESP_RST_SW:        outMux.Print("SW");         break;
-    case ESP_RST_PANIC:     outMux.Print("PANIC");      break;
-    case ESP_RST_INT_WDT:   outMux.Print("INT_WDT"); 	break;
-    case ESP_RST_TASK_WDT:  outMux.Print("TASK_WDT"); 	break;
-    case ESP_RST_WDT:       outMux.Print("WDT");        break;
-    case ESP_RST_DEEPSLEEP: outMux.Print("DEEPSLEEP");  break;
-    case ESP_RST_BROWNOUT:  outMux.Print("BROWNOUT");   break;
-    case ESP_RST_SDIO:      outMux.Print("SDIO");       break;
-    }
-#endif
-    outMux.Println();
+    outMux.Println(lastResetReason);
 
     DumpTimeStats(outMux);
 }
