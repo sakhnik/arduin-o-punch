@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
+
 namespace HAL {
 
 class Platform
@@ -17,7 +19,7 @@ public:
     struct BootLog
     {
         uint32_t bootCount;
-        const char *lastResetReason;
+        std::string lastResetReason;
     };
 
     static bool HasBootLog();

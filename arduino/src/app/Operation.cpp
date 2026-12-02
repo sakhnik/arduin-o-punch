@@ -289,9 +289,6 @@ Stats Operation::GetStats()
         }
         // Account the ongoing mode
         stats.timeStats[static_cast<size_t>(mode)] += now - prevTransitionTime;
-        for (int i = 0; i < static_cast<int>(OperationMode::Count); ++i) {
-            stats.timeStats[i] = timeStats[i];
-        }
     }
 
     return stats;

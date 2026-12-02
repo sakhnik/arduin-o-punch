@@ -69,7 +69,7 @@ public:
         virtual void OnCardId(uint16_t card) = 0;
         virtual std::string GetDebugInfo() { return ""; }
         virtual void ConfirmDebugInfo(size_t) { }
-        virtual void SetDebugInfo(std::string &) { }
+        virtual void SetDebugInfo(const std::string &) { }
     };
 
     static int GetMaxPunches()

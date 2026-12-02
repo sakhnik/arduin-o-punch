@@ -500,11 +500,11 @@ class PunchCard(private val mifare: IMifare, private val key: ByteArray, private
     }
 
     private fun readDebugInfo(startBlock: Int): ByteArray {
-        val result = ByteArray(DebugInfo.SIZE)
-        var offset = 0
+        val buffer = java.io.ByteArrayOutputStream()
+        var totalSize = -1   // unknown until the first block is read
         var block = startBlock
 
-        while (offset < result.size) {
+        while (totalSize < 0 || buffer.size() < totalSize) {
 
             val b = block % 64
 
@@ -518,15 +518,19 @@ class PunchCard(private val mifare: IMifare, private val key: ByteArray, private
             authenticate(sector)
 
             val data = mifare.readBlock(b) as ByteArray
+            buffer.write(data, 0, data.size)
 
-            val toCopy = minOf(data.size, result.size - offset)
-            System.arraycopy(data, 0, result, offset, toCopy)
+            // First block contains the 2-byte little-endian total size (prefix included)
+            if (totalSize < 0 && buffer.size() >= 2) {
+                val raw = buffer.toByteArray()
+                totalSize = (raw[0].toInt() and 0xFF) or ((raw[1].toInt() and 0xFF) shl 8)
+            }
 
-            offset += toCopy
             block++
         }
 
-        return result
+        // Trim any padding from the last block
+        return buffer.toByteArray().copyOf(totalSize)
     }
 
 }

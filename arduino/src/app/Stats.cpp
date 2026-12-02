@@ -1,33 +1,13 @@
 #include "Stats.hpp"
 #include "OutMux.hpp"
 #include <cstdio>
-#include <endian.h>
-#include <array>
-
-void Stats::ToN()
-{
-    size = htole16(size);
-    bootCount = htole16(size);
-    for (int i = 0; i < std::size(timeStats); ++i) {
-        timeStats[i] = htole32(timeStats[i]);
-    }
-}
-
-void Stats::FromN()
-{
-    size = le16toh(size);
-    bootCount = le16toh(bootCount);
-    for (int i = 0; i < std::size(timeStats); ++i) {
-        timeStats[i] = le32toh(timeStats[i]);
-    }
-}
 
 void Stats::Print(OutMux &outMux)
 {
     outMux.Print("bootCount=");
     outMux.Println(bootCount);
     outMux.Print("lastReset=");
-    outMux.Println(lastResetReason);
+    outMux.Println(lastResetReason.c_str());
 
     DumpTimeStats(outMux);
 }
