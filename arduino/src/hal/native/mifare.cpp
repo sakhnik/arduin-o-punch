@@ -54,7 +54,7 @@ enum Status : uint8_t {
 };
 
 constexpr int IO_TIMEOUT_MS = 2000;
-constexpr int ACCEPT_WAIT_MS = 250; // how long DetectCard() blocks waiting for a card
+constexpr int ACCEPT_WAIT_MS = 50; // how long DetectCard() blocks waiting for a card
 constexpr uint8_t READ_SIZE = 16; // CRC bytes are not simulated
 
 int g_listen = -1;
