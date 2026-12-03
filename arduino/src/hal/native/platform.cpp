@@ -7,6 +7,8 @@
 namespace HAL {
 
 bool went_to_sleep = false;
+uint32_t bootCount = 1;
+const char *lastResetReason = "START";
 
 void Platform::Setup()
 {
@@ -24,6 +26,8 @@ void Platform::DeepSleep()
 {
     went_to_sleep = true;
     raise(SIGSTOP);
+    ++bootCount;
+    lastResetReason = "DEEP_SLEEP";
 }
 
 void Platform::LightSleep(int timeMs)
@@ -43,7 +47,7 @@ bool Platform::HasBootLog()
 
 Platform::BootLog Platform::GetBootLog()
 {
-    return {1, "UNKNOWN"};
+    return {bootCount, lastResetReason};
 }
 
 } //namespace HAL;
