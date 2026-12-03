@@ -1,6 +1,7 @@
 #include "BuzzerSim.hpp"
 #include <array>
 #include <cmath>
+#include <iostream>
 
 BuzzerSim::BuzzerSim()
     : thread_(&BuzzerSim::Run, this)
@@ -56,7 +57,7 @@ void BuzzerSim::Run()
     );
 
     if (!audio) {
-        fprintf(stderr, "PulseAudio: %s\n", pa_strerror(error));
+        std::cerr << "PulseAudio: " << pa_strerror(error) << "\n";
         return;
     }
 
@@ -98,7 +99,7 @@ void BuzzerSim::Run()
                 buffer.data(),
                 buffer.size() * sizeof(buffer[0]),
                 &error) < 0) {
-            fprintf(stderr, "PulseAudio: %s\n", pa_strerror(error));
+            std::cerr << "PulseAudio: " << pa_strerror(error) << "\n";
             break;
         }
     }

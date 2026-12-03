@@ -33,6 +33,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iostream>
+#include <iomanip>
 
 namespace HAL {
 
@@ -71,7 +73,7 @@ void DropClient()
     if (g_client >= 0) {
         close(g_client);
         g_client = -1;
-        printf("[mifare-sim] card removed\n");
+        std::cerr << "[mifare] card removed\n";
     }
 }
 
@@ -169,7 +171,7 @@ struct MifareClassic : AOP::IMifare
             return STATUS_TIMEOUT; // card lost
         }
         if (r.status != STATUS_OK) {
-            printf("[mifare-sim] auth failed: %d\n", r.status);
+            std::cerr << "[mifare] auth failed: " << r.status << "\n";
         }
         return r.status;
     }
@@ -184,7 +186,7 @@ struct MifareClassic : AOP::IMifare
             return STATUS_TIMEOUT;
         }
         if (r.status != STATUS_OK) {
-            printf("[mifare-sim] read failed: %d\n", r.status);
+            std::cerr << "[mifare] read failed: " << r.status << "\n";
             return r.status;
         }
         if (r.len != 16) {
@@ -208,7 +210,7 @@ struct MifareClassic : AOP::IMifare
             return STATUS_TIMEOUT;
         }
         if (r.status != STATUS_OK) {
-            printf("[mifare-sim] write failed: %d\n", r.status);
+            std::cerr << "[mifare] write failed: " << r.status << "\n";
         }
         return r.status;
     }
@@ -233,7 +235,7 @@ void Mifare::Setup()
 
     g_listen = socket(AF_INET, SOCK_STREAM, 0);
     if (g_listen < 0) {
-        perror("[mifare-sim] socket");
+        perror("[mifare] socket");
         return;
     }
     int one = 1;
@@ -243,20 +245,20 @@ void Mifare::Setup()
     addr.sin_family = AF_INET;
     addr.sin_port = htons(static_cast<uint16_t>(port));
     if (inet_pton(AF_INET, bindEnv ? bindEnv : "127.0.0.1", &addr.sin_addr) != 1) {
-        fprintf(stderr, "[mifare-sim] bad MIFARE_SIM_BIND\n");
+        std::cerr << "[mifare] bad MIFARE_SIM_BIND\n";
         close(g_listen);
         g_listen = -1;
         return;
     }
     if (bind(g_listen, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) < 0 ||
         listen(g_listen, 1) < 0) {
-        perror("[mifare-sim] bind/listen");
+        perror("[mifare] bind/listen");
         close(g_listen);
         g_listen = -1;
         return;
     }
     fcntl(g_listen, F_SETFL, fcntl(g_listen, F_GETFL, 0) | O_NONBLOCK);
-    printf("[mifare-sim] reader listening on port %d\n", port);
+    std::cerr << "[mifare] reader listening on port " << port << "\n";
 }
 
 bool Mifare::SelfCheck()
@@ -294,7 +296,7 @@ AOP::ErrorCode Mifare::DetectCard()
         timeval tv{IO_TIMEOUT_MS / 1000, (IO_TIMEOUT_MS % 1000) * 1000};
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
         g_client = fd;
-        printf("[mifare-sim] card presented\n");
+        std::cerr << "[mifare] card presented\n";
     }
 
     Reply r;
@@ -303,11 +305,13 @@ AOP::ErrorCode Mifare::DetectCard()
     }
     switch (r.status) {
     case 0:
-        printf("[mifare-sim] card selected, UID:");
+        std::cerr << "[mifare] card selected, UID:";
         for (uint8_t i = 0; i < r.len; i++) {
-            printf(" %02X", r.data[i]);
+            std::cerr << ' ' << std::hex << std::uppercase
+                << std::setw(2) << std::setfill('0')
+                << static_cast<int>(r.data[i]);
         }
-        printf("\n");
+        std::cerr << std::dec << '\n';
         return AOP::ErrorCode::OK;
     case 1:
         return AOP::ErrorCode::NO_SERIAL;
