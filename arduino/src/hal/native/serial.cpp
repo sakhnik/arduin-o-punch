@@ -1,31 +1,64 @@
 #include "hal/serial.hpp"
+#include "terminal.hpp"
 
+#include <csignal>
 #include <cstdlib>
+#include <fcntl.h>
+#include <sys/select.h>
 #include <termios.h>
 #include <unistd.h>
-#include <fcntl.h>
 
 namespace HAL {
 
 static termios old_termios;
+static termios raw_termios;
+static bool have_tty = false;
 
 static void RestoreTerminal()
 {
-    tcsetattr(STDIN_FILENO, TCSANOW, &old_termios);
+    if (have_tty)
+        tcsetattr(STDIN_FILENO, TCSANOW, &old_termios);
+}
+
+// Terminal hooks (async-signal-safe: tcsetattr only)
+static void SuspendHook()
+{
+    RestoreTerminal();
+}
+
+static void ResumeHook()
+{
+    if (!have_tty)
+        return;
+
+    // After `bg`, we are in a background process group and tcsetattr would
+    // raise SIGTTOU and stop us again. Block it for the duration of the call.
+    sigset_t block, prev;
+    sigemptyset(&block);
+    sigaddset(&block, SIGTTOU);
+    sigprocmask(SIG_BLOCK, &block, &prev);
+    tcsetattr(STDIN_FILENO, TCSANOW, &raw_termios);
+    sigprocmask(SIG_SETMASK, &prev, nullptr);
 }
 
 void Serial::Setup()
 {
-    tcgetattr(STDIN_FILENO, &old_termios);
+    if (have_tty || !isatty(STDIN_FILENO))
+        return;                      // pipeline: leave stdin as-is
 
-    termios t = old_termios;
-    t.c_lflag &= ~(ICANON | ECHO);
-    t.c_cc[VMIN] = 1;
-    t.c_cc[VTIME] = 0;
+    if (tcgetattr(STDIN_FILENO, &old_termios) != 0)
+        return;
 
-    tcsetattr(STDIN_FILENO, TCSANOW, &t);
+    raw_termios = old_termios;
+    raw_termios.c_lflag &= ~(ICANON | ECHO);   // ISIG stays on: Ctrl+C / Ctrl+Z work
+    raw_termios.c_cc[VMIN] = 1;
+    raw_termios.c_cc[VTIME] = 0;
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &raw_termios);
+    have_tty = true;
 
     std::atexit(RestoreTerminal);
+    Terminal::AddHooks(SuspendHook, ResumeHook);
 }
 
 size_t Serial::Write(uint8_t byte)
