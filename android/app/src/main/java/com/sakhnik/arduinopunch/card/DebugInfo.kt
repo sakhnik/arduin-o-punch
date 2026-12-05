@@ -6,27 +6,45 @@ import java.nio.ByteOrder
 data class DebugInfo(
     val version: Int,
     val bootCount: Int,
-    val lastResetReason: Int,
+    val lastResetReason: String,
     val timeStats: IntArray
 ) {
 
     companion object {
-        const val SIZE = 26  // enforce contract
-
         fun parse(data: ByteArray): DebugInfo {
-            require(data.size >= SIZE) {
-                "DebugInfo requires at least $SIZE bytes, got ${data.size}"
-            }
-
             val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
 
-            //val size = buffer.short.toInt() and 0xFFFF
-            val version = buffer.get().toInt() and 0xFF
-            val bootCount = buffer.short.toInt() and 0xFFFF
-            val lastResetReason = buffer.get().toInt() and 0xFF
+            require(data.size >= 3) {
+                "DebugInfo header is incomplete"
+            }
 
-            val count = (SIZE - 2 - 1 - 2 - 1) / 4
+            val size = buffer.short.toInt() and 0xFFFF
+            require(size in 3..data.size) {
+                "Invalid DebugInfo size=$size expected=${data.size}"
+            }
+
+            val version = buffer.get().toInt() and 0xFF
+
+            // Time stats
+            val count = 5
+            require(buffer.position() + count * 4 + 5 <= size) {
+                "DebugInfo is truncated"
+            }
+
             val timeStats = IntArray(count) { buffer.int }
+
+            // Boot log
+            val bootCount = buffer.short.toInt() and 0xFFFF
+
+            val reasonLength = buffer.get().toInt() and 0xFF
+            require(buffer.position() + reasonLength <= size) {
+                "Invalid reset reason length"
+            }
+
+            val reasonBytes = ByteArray(reasonLength)
+            buffer.get(reasonBytes)
+
+            val lastResetReason = reasonBytes.toString(Charsets.UTF_8)
 
             return DebugInfo(version, bootCount, lastResetReason, timeStats)
         }
@@ -60,7 +78,7 @@ object DebugStatsFormatter {
         // -------------------------
         lines += "Version: ${info.version}"
         lines += "Boot count: ${info.bootCount}"
-        lines += "Reset reason: ${resetReasonText(info.lastResetReason)}"
+        lines += "Reset reason: ${info.lastResetReason}"
         lines += ""
 
         // -------------------------
@@ -106,20 +124,5 @@ object DebugStatsFormatter {
         )
 
         return lines
-    }
-
-    private fun resetReasonText(r: Int): String = when (r) {
-        0 -> "UNKNOWN"      // ESP_RST_UNKNOWN
-        1 -> "POWERON"      // ESP_RST_POWERON
-        2 -> "EXT"          // ESP_RST_EXT
-        3 -> "SW"           // ESP_RST_SW
-        4 -> "PANIC"        // ESP_RST_PANIC
-        5 -> "INT_WDT"      // ESP_RST_INT_WDT
-        6 -> "TASK_WDT"     // ESP_RST_TASK_WDT
-        7 -> "WDT"          // ESP_RST_WDT
-        8 -> "DEEPSLEEP"    // ESP_RST_DEEPSLEEP
-        9 -> "BROWNOUT"     // ESP_RST_BROWNOUT
-        10 -> "SDIO"        // ESP_RST_SDIO
-        else -> "UNKNOWN($r)"
     }
 }

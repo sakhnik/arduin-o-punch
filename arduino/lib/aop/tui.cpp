@@ -1,7 +1,7 @@
 
 #ifdef BUILD_TUI
 
-#include "PunchCard.h"
+#include "aop/PunchCard.hpp"
 
 #include <algorithm>
 #include <array>

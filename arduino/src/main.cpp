@@ -1,12 +1,15 @@
 
-#include "Buzzer.h"
-#include "Settings.h"
-#include "Shell.h"
-#include "Bluetooth.h"
-#include "Network.h"
-#include "OutMux.h"
-#include "Operation.h"
-#include "RtcLog.h"
+#include "app/Buzzer.hpp"
+#include "app/Settings.hpp"
+#include "app/Shell.hpp"
+#include "app/Bluetooth.hpp"
+#include "app/Network.hpp"
+#include "app/OutMux.hpp"
+#include "app/Operation.hpp"
+#include "Printer.hpp"
+#include "hal/serial.hpp"
+#include "hal/time.hpp"
+#include "hal/platform.hpp"
 
 Buzzer buzzer;
 Settings settings{buzzer};
@@ -19,18 +22,19 @@ Operation operation{buzzer, settings, outMux, bluetooth, network};
 
 void setup()
 {
-    RtcLog::Init();
-
-    Serial.begin(115200);
+    HAL::Serial::Setup();
 
     buzzer.Setup();
+    settings.Setup();
 
-    if (operation.Setup() || settings.Setup()) {
+    if (operation.Setup()) {
         while (true) {
-            vTaskDelay(pdMS_TO_TICKS(1000));
-            Serial.println(F("Failed to initialize"));
+            HAL::Delay(1000);
+            OUT.Println(F("Failed to initialize"));
         }
     }
+
+    settings.SetupLate();
 
     bool initialization_ok = true;
 
@@ -40,8 +44,10 @@ void setup()
     }
 
     shell.Setup();
+
     shell.SetOperation(&operation);
     bluetooth.Setup();
+
 #if defined(ENABLE_WIFI) && ENABLE_WIFI
     network.Setup();
 #endif
@@ -49,7 +55,7 @@ void setup()
     operation.SetupLate();
 
     if (initialization_ok) {
-        if (esp_reset_reason() == ESP_RST_DEEPSLEEP) {
+        if (HAL::Platform::WasResetWakeup()) {
             buzzer.SignalE();
         } else {
             buzzer.SignalOk();
@@ -60,8 +66,8 @@ void setup()
 void loop()
 {
     // Check the serial for input and prohibit light sleep while the serial is active.
-    while (Serial.available()) {
-        auto ch = Serial.read();
+    while (HAL::Serial::Available()) {
+        auto ch = HAL::Serial::Read();
         if (0 < ch && ch < 0xf0) {
             shell.PutChar(ch);
             operation.TransitionToActive();
@@ -70,3 +76,19 @@ void loop()
 
     operation.Loop();
 }
+
+#ifdef NATIVE
+
+#include <unistd.h>
+
+int main(int argc, char *argv[])
+{
+    setup();
+    while (true) {
+        loop();
+        sleep(0);
+    }
+    return 0;
+}
+
+#endif //NATIVE
