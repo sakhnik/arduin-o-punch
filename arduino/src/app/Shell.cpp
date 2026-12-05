@@ -171,9 +171,9 @@ void Shell::_Process(std::string_view buffer)
         _outMux.Println(F("key               Key"));
         _outMux.Println(F("key 112233445566  Set key"));
         _outMux.Println(F("t-act             Active timeout (min)"));
-        _outMux.Println(F("t-act 600         Set active timeout (min)"));
+        _outMux.Println(F("t-act 10          Set active timeout (min)"));
         _outMux.Println(F("t-eco             Eco timeout (min)"));
-        _outMux.Println(F("t-eco 10800       Set eco timeout (min)"));
+        _outMux.Println(F("t-eco 180         Set eco timeout (min)"));
         _outMux.Println(F("clock             Clock reading (ms)"));
         _outMux.Println(F("clock 12345000    Set clock (ms)"));
         _outMux.Println(F("date              Current date"));
