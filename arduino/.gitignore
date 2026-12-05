@@ -2,3 +2,11 @@ BUILD*/
 .pio/
 .cache/
 compile_commands.json
+build/
+prefs.db
+doc/
+bootloader/
+.west/
+modules/
+tools/
+zephyr/

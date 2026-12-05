@@ -39,8 +39,9 @@ void Buzzer::TaskLoop()
 
     while (true) {
         // Wait for first melody
-        if (!_queue.Receive(&melody))
+        if (!_queue.Receive(&melody)) {
             continue;
+        }
 
         ActivityCounter::Scoped activity;
 
