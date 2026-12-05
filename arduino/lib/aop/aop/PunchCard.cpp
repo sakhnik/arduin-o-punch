@@ -60,16 +60,23 @@ ErrorCode PunchCard::Punch(AOP::Punch punch)
         return ErrorCode::CARD_IS_FULL;
     }
 
-    // 6. if the offset is 4, store the completed row to the proper block
-    if (count != 0 && !offsetInBlock) {
-        auto block = _GetPunchBlock(count - PUNCHES_PER_BLOCK, startSector);
-        if (auto res = _Authenticate(_mifare->BlockToSector(block)))
-            return res;
-        if (auto res = _mifare->WriteBlock(block, header, IMifare::BLOCK_SIZE))
-            return res;
-        memset(header + STATION_OFFSET, 0xff, IMifare::BLOCK_SIZE - STATION_OFFSET);
+    bool rewriteLastRecord = punch.GetStation() == START_STATION && prevStationId == punch.GetStation();
+    if (rewriteLastRecord) {
+        // Don't duplicate start punches
+        --count;
+    } else {
+        // 6. if the offset is 4, store the completed row to the proper block
+        if (count != 0 && !offsetInBlock) {
+            auto block = _GetPunchBlock(count - PUNCHES_PER_BLOCK, startSector);
+            if (auto res = _Authenticate(_mifare->BlockToSector(block)))
+                return res;
+            if (auto res = _mifare->WriteBlock(block, header, IMifare::BLOCK_SIZE))
+                return res;
+            memset(header + STATION_OFFSET, 0xff, IMifare::BLOCK_SIZE - STATION_OFFSET);
+        }
+
+        ++header[COUNT_OFFSET];
     }
-    ++header[COUNT_OFFSET];
 
     // 7. add data to the header
     uint8_t blockOffset = count % PUNCHES_PER_BLOCK;

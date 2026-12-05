@@ -137,6 +137,44 @@ class PunchCardTest {
     }
 
     @Test
+    fun punchStart() {
+        val mifare = TestMifare()
+        val punchCard = PunchCard(mifare, TEST_KEY, context)
+        punchCard.format(123, listOf())
+        assertEquals(0, punchCard.readOut().punches.size)
+
+        punchCard.punch(Punch(PunchCard.START_STATION, 1000))
+        val readOut1 = punchCard.readOut().punches
+        assertEquals(1, readOut1.size)
+        assertEquals(Punch(PunchCard.START_STATION, 1000), readOut1[0])
+
+        punchCard.punch(Punch(PunchCard.START_STATION, 2000))
+        val readOut2 = punchCard.readOut().punches
+        assertEquals(1, readOut2.size)
+        assertEquals(Punch(PunchCard.START_STATION, 2000), readOut2[0])
+
+        punchCard.punch(Punch(31, 2100))
+        val readOut3 = punchCard.readOut().punches
+        assertEquals(2, readOut3.size)
+        assertEquals(Punch(PunchCard.START_STATION, 2000), readOut3[0])
+        assertEquals(Punch(31, 2100), readOut3[1])
+
+        punchCard.punch(Punch(PunchCard.START_STATION, 3000))
+        val readOut4 = punchCard.readOut().punches
+        assertEquals(3, readOut4.size)
+        assertEquals(Punch(PunchCard.START_STATION, 2000), readOut4[0])
+        assertEquals(Punch(31, 2100), readOut4[1])
+        assertEquals(Punch(PunchCard.START_STATION, 3000), readOut4[2])
+
+        punchCard.punch(Punch(PunchCard.START_STATION, 3300))
+        val readOut5 = punchCard.readOut().punches
+        assertEquals(3, readOut5.size)
+        assertEquals(Punch(PunchCard.START_STATION, 2000), readOut5[0])
+        assertEquals(Punch(31, 2100), readOut5[1])
+        assertEquals(Punch(PunchCard.START_STATION, 3300), readOut5[2])
+    }
+
+    @Test
     fun punchAsynchronous() {
         val mifare = TestMifare()
         val punchCard = PunchCard(mifare, TEST_KEY, context)

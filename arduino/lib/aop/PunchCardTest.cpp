@@ -166,6 +166,63 @@ TEST_CASE("PunchCard Punch")
     CHECK(punches == readOut.punches);
 }
 
+TEST_CASE("PunchCard Start")
+{
+    TestMifare mifare;
+    PunchCard punchCard(&mifare, IMifare::KEY_DEFAULT);
+    REQUIRE(0 == punchCard.Format(123, {}));
+
+    PunchCard::CardReadOut readOut;
+    CHECK(0 == punchCard.ReadOut(readOut));
+    CHECK(123 == readOut.cardId);
+    CHECK(readOut.punches.empty());
+
+    REQUIRE(0 == punchCard.Punch({PunchCard::START_STATION, 1000}));
+    CHECK(0 == punchCard.ReadOut(readOut));
+    CHECK(123 == readOut.cardId);
+    REQUIRE(readOut.punches.size() == 1);
+    CHECK(readOut.punches[0].GetStation() == PunchCard::START_STATION);
+    CHECK(readOut.punches[0].GetTimestamp() == 1000);
+
+    REQUIRE(0 == punchCard.Punch({PunchCard::START_STATION, 2000}));
+    CHECK(0 == punchCard.ReadOut(readOut));
+    CHECK(123 == readOut.cardId);
+    REQUIRE(readOut.punches.size() == 1);
+    CHECK(readOut.punches[0].GetStation() == PunchCard::START_STATION);
+    CHECK(readOut.punches[0].GetTimestamp() == 2000);
+
+    REQUIRE(0 == punchCard.Punch({31, 2100}));
+    CHECK(0 == punchCard.ReadOut(readOut));
+    CHECK(123 == readOut.cardId);
+    REQUIRE(readOut.punches.size() == 2);
+    CHECK(readOut.punches[0].GetStation() == PunchCard::START_STATION);
+    CHECK(readOut.punches[0].GetTimestamp() == 2000);
+    CHECK(readOut.punches[1].GetStation() == 31);
+    CHECK(readOut.punches[1].GetTimestamp() == 2100);
+
+    REQUIRE(0 == punchCard.Punch({PunchCard::START_STATION, 3000}));
+    CHECK(0 == punchCard.ReadOut(readOut));
+    CHECK(123 == readOut.cardId);
+    REQUIRE(readOut.punches.size() == 3);
+    CHECK(readOut.punches[0].GetStation() == PunchCard::START_STATION);
+    CHECK(readOut.punches[0].GetTimestamp() == 2000);
+    CHECK(readOut.punches[1].GetStation() == 31);
+    CHECK(readOut.punches[1].GetTimestamp() == 2100);
+    CHECK(readOut.punches[2].GetStation() == PunchCard::START_STATION);
+    CHECK(readOut.punches[2].GetTimestamp() == 3000);
+
+    REQUIRE(0 == punchCard.Punch({PunchCard::START_STATION, 3300}));
+    CHECK(0 == punchCard.ReadOut(readOut));
+    CHECK(123 == readOut.cardId);
+    REQUIRE(readOut.punches.size() == 3);
+    CHECK(readOut.punches[0].GetStation() == PunchCard::START_STATION);
+    CHECK(readOut.punches[0].GetTimestamp() == 2000);
+    CHECK(readOut.punches[1].GetStation() == 31);
+    CHECK(readOut.punches[1].GetTimestamp() == 2100);
+    CHECK(readOut.punches[2].GetStation() == PunchCard::START_STATION);
+    CHECK(readOut.punches[2].GetTimestamp() == 3300);
+}
+
 TEST_CASE("PunchCard Punch asynchronous")
 {
     TestMifare mifare;

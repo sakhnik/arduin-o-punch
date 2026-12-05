@@ -297,7 +297,7 @@ class PunchCard(private val mifare: IMifare, private val key: ByteArray, private
             Arrays.fill(header, 0xff.toByte())
             header[0] = 0
         }
-        val count = header[0].toInt() and 0xff
+        var count = header[0].toInt() and 0xff
         val offsetInBlock = count % PUNCHES_PER_BLOCK
 
         //   a. check the station is different and not the start station.
@@ -316,15 +316,22 @@ class PunchCard(private val mifare: IMifare, private val key: ByteArray, private
             throw RuntimeException(context.getString(R.string.the_card_is_full))
         }
 
-        // 6. if the offset is 4, store the completed row to the proper block
-        if (count != 0 && offsetInBlock == 0) {
-            progress(6, stages)
-            val block = getPunchBlock(count - PUNCHES_PER_BLOCK, startSector)
-            authenticate(mifare.blockToSector(block))
-            mifare.writeBlock(block, header)
-            Arrays.fill(header, STATION_OFFSET, header.size, 0xff.toByte())
+        val rewriteLastRecord = newPunch.station == START_STATION && prevStationId == newPunch.station
+        if (rewriteLastRecord) {
+            // Don't duplicate start punches
+            --count
+        } else {
+            // 6. if the offset is 4, store the completed row to the proper block
+            if (count != 0 && offsetInBlock == 0) {
+                progress(6, stages)
+                val block = getPunchBlock(count - PUNCHES_PER_BLOCK, startSector)
+                authenticate(mifare.blockToSector(block))
+                mifare.writeBlock(block, header)
+                Arrays.fill(header, STATION_OFFSET, header.size, 0xff.toByte())
+            }
+
+            header[COUNT_OFFSET] = (count + 1).toByte()
         }
-        header[COUNT_OFFSET] = (count + 1).toByte()
 
         // 7. add data to the header
         val blockOffset = count % PUNCHES_PER_BLOCK
