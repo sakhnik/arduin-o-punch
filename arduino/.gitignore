@@ -9,4 +9,4 @@ bootloader/
 .west/
 modules/
 tools/
-zephyr/
+/zephyr/

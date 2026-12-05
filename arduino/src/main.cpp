@@ -9,10 +9,10 @@
 #include "app/OutMux.hpp"
 #include "app/Operation.hpp"
 #include "Printer.hpp"
-#include "hal/serial.hpp"
 #include "hal/time.hpp"
 #include "hal/platform.hpp"
 #endif
+#include "hal/serial.hpp"
 
 Buzzer buzzer;
 #ifndef __ZEPHYR__
@@ -27,9 +27,7 @@ Operation operation{buzzer, settings, outMux, bluetooth, network};
 
 void setup()
 {
-#ifndef __ZEPHYR__
     HAL::Serial::Setup();
-#endif
 
     buzzer.Setup();
 
@@ -76,21 +74,25 @@ void setup()
     }
 }
 
-#ifndef __ZEPHYR__
 void loop()
 {
     // Check the serial for input and prohibit light sleep while the serial is active.
     while (HAL::Serial::Available()) {
         auto ch = HAL::Serial::Read();
         if (0 < ch && ch < 0xf0) {
+#ifndef __ZEPHYR__
             shell.PutChar(ch);
             operation.TransitionToActive();
+#endif
         }
     }
 
+#ifndef __ZEPHYR__
     operation.Loop();
+#endif
 }
 
+#ifndef __ZEPHYR__
 #ifdef NATIVE
 
 #include <unistd.h>
@@ -109,18 +111,12 @@ int main(int argc, char *argv[])
 
 #else //__ZEPHYR__
 
-#include <stdio.h>
-#include <zephyr/kernel.h>
-#include <zephyr/drivers/gpio.h>
-
 int main(void)
 {
     setup();
     while (true) {
-        //loop();
-        //sleep(0);
-        printf("Hello\n");
-        k_msleep(1000);
+        loop();
+        HAL::Task::Yield();
     }
     return 0;
 }

@@ -14,6 +14,7 @@ target_sources(app PRIVATE
     src/defs.h
     src/hal/zephyr/gpio.cpp
     src/hal/zephyr/queue.cpp
+    src/hal/zephyr/serial.cpp
     src/hal/zephyr/task.cpp
     src/hal/zephyr/time.cpp
     src/main.cpp
