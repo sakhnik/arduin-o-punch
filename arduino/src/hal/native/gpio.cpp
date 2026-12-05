@@ -10,10 +10,11 @@
 namespace HAL {
 
 static BuzzerSim buzzer;
+static bool hasLed = false;
+static bool hasPower = false;
 
 void GpioModeOutput(int pin)
 {
-    //printf("GPIO %d: OUTPUT\n", pin);
 }
 
 void GpioWrite(int pin, bool value)
@@ -21,16 +22,18 @@ void GpioWrite(int pin, bool value)
     if (!::isatty(STDOUT_FILENO)) return;     // pipeline: do nothing
 
     if (pin == BUZZER_PIN) {
-        char buf[64];
-        int n = std::snprintf(buf, sizeof buf, "\x1b]2;%s\x07", value ? " ": "⬤");
-        ::write(STDOUT_FILENO, buf, n);
-
+        hasLed = !value;
         if (value)
             buzzer.Stop();
         else
             buzzer.Start();
+    } else if (pin == MOSFET_PIN) {
+        hasPower = !value;
     }
-    //printf("GPIO %d: %s\n", pin, value ? "HIGH" : "LOW");
+
+    char buf[64];
+    int n = std::snprintf(buf, sizeof buf, "\x1b]2;%s%s\x07", hasPower ? "󱐋" : " ", hasLed ? "⬤" : " ");
+    ::write(STDOUT_FILENO, buf, n);
 }
 
 } //namespace HAL;

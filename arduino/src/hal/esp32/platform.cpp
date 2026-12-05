@@ -19,11 +19,7 @@ void Platform::Setup()
         gpio_hold_dis(static_cast<gpio_num_t>(pin));
     }
 
-    pinMode(MOSFET_PIN, OUTPUT);
     pinMode(WAKEUP_PIN, INPUT_PULLUP);
-
-    // Power on the RFID reader
-    digitalWrite(MOSFET_PIN, LOW);
 }
 
 void Platform::SetPowerNormal()
@@ -74,10 +70,8 @@ void Platform::DeepSleep()
 
 void Platform::LightSleep(int timeMs)
 {
-    digitalWrite(MOSFET_PIN, HIGH);
     esp_sleep_enable_timer_wakeup(timeMs * 1000ull);
     esp_light_sleep_start();
-    digitalWrite(MOSFET_PIN, LOW);
 }
 
 bool Platform::WasResetWakeup()

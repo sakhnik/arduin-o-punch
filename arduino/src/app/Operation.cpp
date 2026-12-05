@@ -5,6 +5,8 @@
 #include "Bluetooth.hpp"
 #include "Network.hpp"
 #include "ActivityCounter.hpp"
+#include "defs.h"
+#include "hal/gpio.hpp"
 #include "hal/rtc.hpp"
 #include "hal/time.hpp"
 #include "hal/platform.hpp"
@@ -33,6 +35,9 @@ Operation::Operation(Buzzer &buzzer, Settings &settings, OutMux &outMux, Bluetoo
 int Operation::Setup()
 {
     HAL::Platform::Setup();
+    HAL::GpioModeOutput(MOSFET_PIN);
+    // Power on the RFID reader
+    HAL::GpioWrite(MOSFET_PIN, false);
 
     if (!HAL::RTC::Setup()) {
         OUT.Println("Couldn't find RTC");
@@ -261,7 +266,9 @@ bool Operation::CheckSnooze()
     }
 
     if (mode == Mode::Eco && !ActivityCounter::Instance().IsBusy()) {
+        HAL::GpioWrite(MOSFET_PIN, true);
         HAL::Platform::LightSleep(TIME_TO_SLEEP_MS);
+        HAL::GpioWrite(MOSFET_PIN, false);
         HAL::Delay(50);
         // Did snooze, need to reset the puncher
         return true;
