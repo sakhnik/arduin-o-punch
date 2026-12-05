@@ -19,11 +19,12 @@ void GpioModeOutput(int pin)
 void GpioWrite(int pin, bool value)
 {
     if (!::isatty(STDOUT_FILENO)) return;     // pipeline: do nothing
-    char buf[64];
-    int n = std::snprintf(buf, sizeof buf, "\x1b]2;GPIO %d: %s\x07", pin, value ? "HIGH" : "LOW");
-    ::write(STDOUT_FILENO, buf, n);
 
     if (pin == BUZZER_PIN) {
+        char buf[64];
+        int n = std::snprintf(buf, sizeof buf, "\x1b]2;%s\x07", value ? " ": "⬤");
+        ::write(STDOUT_FILENO, buf, n);
+
         if (value)
             buzzer.Stop();
         else
