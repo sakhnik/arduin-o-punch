@@ -1,8 +1,8 @@
 
 #include "app/Buzzer.hpp"
+#include "app/Settings.hpp"
 
 #ifndef __ZEPHYR__
-#include "app/Settings.hpp"
 #include "app/Shell.hpp"
 #include "app/Bluetooth.hpp"
 #include "app/Network.hpp"
@@ -15,8 +15,8 @@
 #include "hal/serial.hpp"
 
 Buzzer buzzer;
-#ifndef __ZEPHYR__
 Settings settings{buzzer};
+#ifndef __ZEPHYR__
 OutMux outMux;
 Shell shell{outMux, settings, buzzer};
 
@@ -30,10 +30,10 @@ void setup()
     HAL::Serial::Setup();
 
     buzzer.Setup();
+    settings.Setup();
 
     bool initialization_ok = true;
 #ifndef __ZEPHYR__
-    settings.Setup();
 
     if (operation.Setup()) {
         while (true) {
