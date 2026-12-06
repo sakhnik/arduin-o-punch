@@ -1,25 +1,25 @@
 
 #include "app/Buzzer.hpp"
 #include "app/Settings.hpp"
+#include "app/OutMux.hpp"
+#include "app/Shell.hpp"
 
 #ifndef __ZEPHYR__
-#include "app/Shell.hpp"
 #include "app/Bluetooth.hpp"
 #include "app/Network.hpp"
-#include "app/OutMux.hpp"
 #include "app/Operation.hpp"
 #include "Printer.hpp"
-#include "hal/time.hpp"
 #include "hal/platform.hpp"
 #endif
+#include "hal/time.hpp"
 #include "hal/serial.hpp"
 
 Buzzer buzzer;
 Settings settings{buzzer};
-#ifndef __ZEPHYR__
 OutMux outMux;
 Shell shell{outMux, settings, buzzer};
 
+#ifndef __ZEPHYR__
 Bluetooth bluetooth{outMux, settings, shell};
 Network network{outMux, settings, shell, buzzer};
 Operation operation{buzzer, settings, outMux, bluetooth, network};
@@ -41,6 +41,7 @@ void setup()
             OUT.Println(F("Failed to initialize"));
         }
     }
+#endif
 
     settings.SetupLate();
 
@@ -51,6 +52,7 @@ void setup()
 
     shell.Setup();
 
+#ifndef __ZEPHYR__
     shell.SetOperation(&operation);
     bluetooth.Setup();
 
@@ -80,8 +82,8 @@ void loop()
     while (HAL::Serial::Available()) {
         auto ch = HAL::Serial::Read();
         if (0 < ch && ch < 0xf0) {
-#ifndef __ZEPHYR__
             shell.PutChar(ch);
+#ifndef __ZEPHYR__
             operation.TransitionToActive();
 #endif
         }
@@ -117,6 +119,8 @@ int main(void)
     while (true) {
         loop();
         HAL::Task::Yield();
+        //buzzer.SignalOk();
+        HAL::Delay(500);
     }
     return 0;
 }

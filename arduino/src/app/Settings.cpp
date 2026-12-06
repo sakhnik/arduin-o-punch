@@ -34,15 +34,17 @@ void Settings::Setup()
 
 void Settings::SetupLate()
 {
+#ifndef __ZEPHYR__
     // Prepare to record the punches
     uint32_t now = GetClock(nullptr) / 1000;
     _recorder.Setup(now);
+#endif
 }
 
 bool Settings::IsKeyDefault()
 {
     HAL::LockGuard lock{_dataMx};
-    for (int i = 0; i < KEY_SIZE; ++i) {
+    for (size_t i = 0; i < KEY_SIZE; ++i) {
         if (_key[i] != 0xff)
             return false;
     }

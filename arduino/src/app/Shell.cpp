@@ -3,7 +3,9 @@
 #include "Buzzer.hpp"
 #include "OutMux.hpp"
 #include "aop/PunchCard.hpp"
+#ifndef __ZEPHYR__
 #include "Operation.hpp"
+#endif
 #include "hal/time.hpp"
 
 namespace {
@@ -291,16 +293,20 @@ void Shell::_Process(std::string_view buffer)
     } else if (StartsWith(buffer, "known-keys")) {
         _PrintKnownKeys();
     } else if (_operation && StartsWith(buffer, "stats-reset")) {
+#ifndef __ZEPHYR__
         _operation->ResetStats();
         auto stats = _operation->GetStats();
         stats.Print(_outMux);
-    } else if (_operation && StartsWith(buffer, "log") || StartsWith(buffer, "stats")) {
+#endif
+    } else if (_operation && (StartsWith(buffer, "log") || StartsWith(buffer, "stats"))) {
+#ifndef __ZEPHYR__
         auto stats = _operation->GetStats();
         stats.Print(_outMux);
+#endif
     } else {
         if (buffer[0] != '\r' && buffer[0] != '\n') {
             _outMux.Print(F("Unknown command: "));
-            for (int i = 0; i < buffer.length(); ++i) {
+            for (size_t i = 0; i < buffer.length(); ++i) {
                 _outMux.Print(' ');
                 _outMux.Print((int)buffer[i], 16);
             }
@@ -466,6 +472,7 @@ void Shell::SetEco(std::string_view str)
 
 void Shell::_RecorderCheck(std::string_view str)
 {
+#ifndef __ZEPHYR__
     uint16_t card_id = ParseNum<uint16_t>(str);
     auto timestamps = _settings.GetRecorder().GetTimestamps(card_id);
     for (auto ts : timestamps) {
@@ -482,10 +489,12 @@ void Shell::_RecorderCheck(std::string_view str)
         _outMux.Print(s);
         _outMux.Println();
     }
+#endif
 }
 
 void Shell::_RecorderList()
 {
+#ifndef __ZEPHYR__
     _outMux.Print("count=");
     _outMux.Println(_settings.GetRecorder().GetCount());
 
@@ -514,6 +523,7 @@ void Shell::_RecorderList()
     } printer{_outMux};
 
     _settings.GetRecorder().List(printer, &printer);
+#endif
 }
 
 #if defined(ENABLE_WIFI) && ENABLE_WIFI

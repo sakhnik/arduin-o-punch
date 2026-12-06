@@ -1,6 +1,8 @@
 #pragma once
 
+#ifndef __ZEPHYR__
 #include "aop/Recorder.hpp"
+#endif
 #include "aop/PunchCard.hpp"
 #include "aop/DateTime.hpp"
 #include "hal/mutex.hpp"
@@ -50,7 +52,9 @@ public:
     void SetEcoMinutes(uint32_t minutes);
     uint32_t GetEcoMs();
 
+#ifndef __ZEPHYR__
     AOP::Recorder& GetRecorder() { return _recorder; }
+#endif
 
 #if defined(ENABLE_WIFI) && ENABLE_WIFI
     std::string GetWifiSsid();
@@ -98,7 +102,9 @@ private:
     std::string _wifi_pass;
 #endif
 
+#ifndef __ZEPHYR__
     AOP::Recorder _recorder;
+#endif
 
     CardMode _cardMode = CardMode::Punch;
     std::string _cardModeArg;

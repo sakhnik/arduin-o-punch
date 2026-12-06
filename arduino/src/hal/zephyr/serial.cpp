@@ -1,4 +1,5 @@
 #include "hal/serial.hpp"
+#include "zephyr/kernel.h"
 
 #include <zephyr/device.h>
 #include <zephyr/devicetree.h>
@@ -25,6 +26,9 @@ size_t Serial::Write(uint8_t byte)
 
 size_t Serial::Write(const uint8_t *buffer, size_t size)
 {
+    for (int i = 0; i < 100 && !device_is_ready(uart); ++i)
+        k_sleep(K_MSEC(10));
+
     if (!device_is_ready(uart))
         return 0;
 
