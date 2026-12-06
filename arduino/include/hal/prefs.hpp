@@ -4,6 +4,7 @@
 #include "aop/PunchCard.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <stdint.h>
 #include <string>
 
 namespace HAL {
