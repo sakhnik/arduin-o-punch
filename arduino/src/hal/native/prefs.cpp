@@ -6,6 +6,23 @@
 
 namespace HAL {
 
+constexpr const char *const PREF_CONFIG = "config";
+constexpr const char *const PREF_ID = "id";
+constexpr const char *const PREF_KEY = "key";
+constexpr const char *const PREF_KNOWN_KEYS = "known-keys";
+constexpr const char *const PREF_T_ACT_M = "t-act";
+constexpr const char *const PREF_T_ECO_M = "t-eco";
+constexpr const char *const PREF_WIFI_SSID = "wifi-ssid";
+constexpr const char *const PREF_WIFI_PASS = "wifi-pass";
+
+constexpr const char *const PREF_STATS = "stats";
+constexpr const char *const PREF_PREV_TRANSITION = "prev-trans";
+constexpr const char *const PREF_PREV_MODE = "prev-mode";
+constexpr const char *const PREF_TIMES = "times";
+
+static constexpr const char *RTC_PREFS_NAMESPACE = "rtc";
+static constexpr const char *RTC_PREFS_OFFSET_KEY = "offset";
+
 static sqlite3 *db = nullptr;
 
 static void Exec(const char *sql)
@@ -18,9 +35,7 @@ static void Exec(const char *sql)
     }
 }
 
-Prefs::Prefs(const char *name, bool readOnly)
-    : name{name}
-    , readOnly{readOnly}
+Prefs::Prefs()
 {
     if (!db) {
         int flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE;
@@ -33,16 +48,14 @@ Prefs::Prefs(const char *name, bool readOnly)
         }
     }
 
-    if (!readOnly) {
-        Exec(
-            "CREATE TABLE IF NOT EXISTS prefs ("
-            "namespace TEXT NOT NULL,"
-            "key TEXT NOT NULL,"
-            "value BLOB NOT NULL,"
-            "PRIMARY KEY(namespace, key)"
-            ")"
-        );
-    }
+    Exec(
+        "CREATE TABLE IF NOT EXISTS prefs ("
+        "namespace TEXT NOT NULL,"
+        "key TEXT NOT NULL,"
+        "value BLOB NOT NULL,"
+        "PRIMARY KEY(namespace, key)"
+        ")"
+    );
 }
 
 Prefs::~Prefs()
@@ -50,12 +63,7 @@ Prefs::~Prefs()
     // Database is shared between Prefs instances.
 }
 
-static bool ReadValue(
-    const char *ns,
-    const char *key,
-    void *data,
-    size_t size,
-    size_t *actualSize = nullptr)
+static bool ReadValue(const char *ns, const char *key, void *data, size_t size, size_t *actualSize = nullptr)
 {
     sqlite3_stmt *stmt = nullptr;
 
@@ -87,11 +95,7 @@ static bool ReadValue(
     return found;
 }
 
-static void WriteValue(
-    const char *ns,
-    const char *key,
-    const void *data,
-    size_t size)
+static void WriteValue(const char *ns, const char *key, const void *data, size_t size)
 {
     sqlite3_stmt *stmt = nullptr;
 
@@ -110,39 +114,10 @@ static void WriteValue(
     sqlite3_finalize(stmt);
 }
 
-uint8_t Prefs::GetU8(const char *key, uint8_t def)
-{
-    uint8_t val;
-    return ReadValue(name, key, &val, sizeof(val)) ? val : def;
-}
-
-uint16_t Prefs::GetU16(const char *key, uint16_t def)
-{
-    uint16_t val;
-    return ReadValue(name, key, &val, sizeof(val)) ? val : def;
-}
-
-uint32_t Prefs::GetU32(const char *key, uint32_t def)
-{
-    uint32_t val;
-    return ReadValue(name, key, &val, sizeof(val)) ? val : def;
-}
-
-void Prefs::GetBytes(const char *key, uint8_t *data, size_t size)
-{
-    ReadValue(name, key, data, size);
-}
-
-size_t Prefs::GetBytesLength(const char *key)
+static std::string GetString(const char *name, const char *key)
 {
     size_t size = 0;
     ReadValue(name, key, nullptr, 0, &size);
-    return size;
-}
-
-std::string Prefs::GetString(const char *key)
-{
-    size_t size = GetBytesLength(key);
     if (!size)
         return {};
 
@@ -151,29 +126,125 @@ std::string Prefs::GetString(const char *key)
     return val;
 }
 
-void Prefs::PutU8(const char *key, uint8_t val)
+uint8_t Prefs::GetId()
 {
-    WriteValue(name, key, &val, sizeof(val));
+    uint8_t val;
+    return ReadValue(PREF_CONFIG, PREF_ID, &val, sizeof(val)) ? val : ID_DEFAULT;
 }
 
-void Prefs::PutU16(const char *key, uint16_t val)
+void Prefs::PutId(uint8_t val)
 {
-    WriteValue(name, key, &val, sizeof(val));
+    WriteValue(PREF_CONFIG, PREF_ID, &val, sizeof(val));
 }
 
-void Prefs::PutU32(const char *key, uint32_t val)
+void Prefs::GetKey(KeyT &key)
 {
-    WriteValue(name, key, &val, sizeof(val));
+    ReadValue(PREF_CONFIG, PREF_KEY, key.data(), key.size());
 }
 
-void Prefs::PutBytes(const char *key, const uint8_t *data, size_t size)
+void Prefs::PutKey(const KeyT &key)
 {
-    WriteValue(name, key, data, size);
+    WriteValue(PREF_CONFIG, PREF_KEY, key.data(), key.size());
 }
 
-void Prefs::PutString(const char *key, const char *val)
+void Prefs::GetKnownKeys(KeysT &keys)
 {
-    WriteValue(name, key, val, strlen(val));
+    size_t size = 0;
+    ReadValue(PREF_CONFIG, PREF_KNOWN_KEYS, nullptr, 0, &size);
+    auto prevKeysSize = size / KEY_SIZE;
+    keys.resize(prevKeysSize + 1);
+    ReadValue(PREF_CONFIG, PREF_KNOWN_KEYS, keys.data(), size);
+    keys.resize(prevKeysSize);
+}
+
+void Prefs::PutKnownKeys(const KeysT &keys)
+{
+    WriteValue(PREF_CONFIG, PREF_KNOWN_KEYS, keys.data(), keys.size());
+}
+
+uint16_t Prefs::GetTActM()
+{
+    uint16_t val;
+    return ReadValue(PREF_CONFIG, PREF_T_ACT_M, &val, sizeof(val)) ? val : T_ACT_M_DEFAULT;
+}
+
+void Prefs::PutTActM(uint16_t val)
+{
+    WriteValue(PREF_CONFIG, PREF_T_ACT_M, &val, sizeof(val));
+}
+
+uint16_t Prefs::GetTEcoM()
+{
+    uint16_t val;
+    return ReadValue(PREF_CONFIG, PREF_T_ECO_M, &val, sizeof(val)) ? val : T_ECO_M_DEFAULT;
+}
+
+void Prefs::PutTEcoM(uint16_t val)
+{
+    WriteValue(PREF_CONFIG, PREF_T_ECO_M, &val, sizeof(val));
+}
+
+std::string Prefs::GetWifiSsid()
+{
+    return GetString(PREF_CONFIG, PREF_WIFI_SSID);
+}
+
+void Prefs::PutWifiSsid(const std::string &val)
+{
+    WriteValue(PREF_CONFIG, PREF_WIFI_SSID, val.data(), val.size());
+}
+
+std::string Prefs::GetWifiPass()
+{
+    return GetString(PREF_CONFIG, PREF_WIFI_PASS);
+}
+
+void Prefs::PutWifiPass(const std::string &val)
+{
+    WriteValue(PREF_CONFIG, PREF_WIFI_PASS, val.data(), val.size());
+}
+
+uint32_t Prefs::GetPrevTransition(uint32_t def)
+{
+    uint32_t val;
+    return ReadValue(PREF_STATS, PREF_PREV_TRANSITION, &val, sizeof(val)) ? val : def;
+}
+
+void Prefs::PutPrevTransition(uint32_t val)
+{
+    WriteValue(PREF_STATS, PREF_PREV_TRANSITION, &val, sizeof(val));
+}
+
+uint8_t Prefs::GetPrevMode(uint8_t def)
+{
+    uint8_t val;
+    return ReadValue(PREF_STATS, PREF_PREV_MODE, &val, sizeof(val)) ? val : def;
+}
+
+void Prefs::PutPrevMode(uint8_t val)
+{
+    WriteValue(PREF_STATS, PREF_PREV_MODE, &val, sizeof(val));
+}
+
+void Prefs::GetPrevTimes(uint8_t *val, size_t size)
+{
+    ReadValue(PREF_STATS, PREF_TIMES, val, size);
+}
+
+void Prefs::PutPrevTimes(const uint8_t *val, size_t size)
+{
+    WriteValue(PREF_STATS, PREF_TIMES, val, size);
+}
+
+uint32_t Prefs::GetRtcOffset(uint32_t def)
+{
+    uint32_t val;
+    return ReadValue(RTC_PREFS_NAMESPACE, RTC_PREFS_OFFSET_KEY, &val, sizeof(val)) ? val : def;
+}
+
+void Prefs::PutRtcOffset(uint32_t val)
+{
+    WriteValue(RTC_PREFS_NAMESPACE, RTC_PREFS_OFFSET_KEY, &val, sizeof(val));
 }
 
 } // namespace HAL

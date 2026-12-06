@@ -1,28 +1,10 @@
 #include "Settings.hpp"
 #include "Buzzer.hpp"
 #include "hal/rtc.hpp"
-#include "hal/prefs.hpp"
 #include "hal/time.hpp"
 #include "aop/TZ.hpp"
 #include <algorithm>
 #include <cstddef>
-
-namespace {
-
-constexpr const size_t EEPROM_SIZE = 32 * 1024;
-
-constexpr const char *const PREF_CONFIG = "config";
-constexpr const char *const PREF_ID = "id";
-constexpr const char *const PREF_KEY = "key";
-constexpr const char *const PREF_KNOWN_KEYS = "known-keys";
-constexpr const char *const PREF_T_ACT_M = "t-act";
-constexpr const char *const PREF_T_ECO_M = "t-eco";
-constexpr const char *const PREF_WIFI_SSID = "wifi-ssid";
-constexpr const char *const PREF_WIFI_PASS = "wifi-pass";
-
-} //namespace;
-
-#define ADDROF(field) (Settings::ADDRESS + offsetof(Settings::_Data, field))
 
 Settings::Settings(Buzzer &buzzer)
     : _buzzer{&buzzer}
@@ -32,28 +14,21 @@ Settings::Settings(Buzzer &buzzer)
 void Settings::Setup()
 {
 
-    HAL::Prefs prefs(PREF_CONFIG, true);
-
-    _id = prefs.GetU8(PREF_ID, 1);
+    _id = HAL::Prefs{}.GetId();
     if (_id == AOP::PunchCard::CLEAR_STATION) {
         _cardMode = CardMode::Format;
     }
 
-    prefs.GetBytes(PREF_KEY, _key.data(), KEY_SIZE);
+    HAL::Prefs{}.GetKey(_key);
+    HAL::Prefs{}.GetKnownKeys(_knownKeys);
 
-    auto prevKeysLen = prefs.GetBytesLength(PREF_KNOWN_KEYS);
-    auto prevKeysSize = prevKeysLen / KEY_SIZE;
-    _knownKeys.resize(prevKeysSize + 1);
-    prefs.GetBytes(PREF_KNOWN_KEYS, reinterpret_cast<uint8_t *>(_knownKeys.data()), prevKeysLen);
-    _knownKeys.resize(prevKeysSize);
-
-    _active_minutes = prefs.GetU16(PREF_T_ACT_M, DEFAULT_ACTIVE_MINUTES);
+    _active_minutes = HAL::Prefs{}.GetTActM();
     _active_ms = 60000ul * _active_minutes;
-    _eco_minutes = prefs.GetU16(PREF_T_ECO_M, DEFAULT_ECO_MINUTES);
+    _eco_minutes = HAL::Prefs{}.GetTEcoM();
     _eco_ms = 60000ul * _eco_minutes;
 #if defined(ENABLE_WIFI) && ENABLE_WIFI
-    _wifi_ssid = prefs.GetString(PREF_WIFI_SSID);
-    _wifi_pass = prefs.GetString(PREF_WIFI_PASS);
+    _wifi_ssid = HAL::Prefs{}.GetWifiSsid();
+    _wifi_pass = HAL::Prefs{}.GetWifiPass();
 #endif
 }
 
@@ -87,8 +62,7 @@ void Settings::SetKey(const KeyT &key)
         if (_key == key)
             return;
         _key = key;
-        HAL::Prefs prefs(PREF_CONFIG, false);
-        prefs.PutBytes(PREF_KEY, _key.data(), KEY_SIZE);
+        HAL::Prefs{}.PutKey(_key);
     }
 
     NotifyWatchers();
@@ -106,8 +80,7 @@ void Settings::SetKnownKeys(KeysT &&keys)
         if (_knownKeys == keys)
             return;
         _knownKeys = std::move(keys);
-        HAL::Prefs prefs(PREF_CONFIG, false);
-        prefs.PutBytes(PREF_KNOWN_KEYS, reinterpret_cast<const uint8_t *>(_knownKeys.data()), KEY_SIZE * _knownKeys.size());
+        HAL::Prefs{}.PutKnownKeys(_knownKeys);
     }
 
     NotifyWatchers();
@@ -167,8 +140,7 @@ void Settings::SetId(uint8_t id)
         if (_id == id)
             return;
         _id = id;
-        HAL::Prefs prefs(PREF_CONFIG, false);
-        prefs.PutU8(PREF_ID, _id);
+        HAL::Prefs{}.PutId(_id);
     }
 
     NotifyWatchers();
@@ -194,8 +166,7 @@ void Settings::SetActiveMinutes(uint32_t minutes)
             return;
         _active_minutes = minutes;
         _active_ms = 60000ul * _active_minutes;
-        HAL::Prefs prefs(PREF_CONFIG, false);
-        prefs.PutU16(PREF_T_ACT_M, _active_minutes);
+        HAL::Prefs().PutTActM(_active_minutes);
     }
 
     NotifyWatchers();
@@ -221,8 +192,7 @@ void Settings::SetEcoMinutes(uint32_t minutes)
             return;
         _eco_minutes = minutes;
         _eco_ms = 60000ul * _eco_minutes;
-        HAL::Prefs prefs(PREF_CONFIG, false);
-        prefs.PutU16(PREF_T_ECO_M, _eco_minutes);
+        HAL::Prefs{}.PutTEcoM(_eco_minutes);
     }
 
     NotifyWatchers();
@@ -242,8 +212,7 @@ void Settings::SetWifiSsid(std::string_view ssid)
         if (_wifi_ssid == ssid)
             return;
         _wifi_ssid = ssid;
-        HAL::Prefs prefs(PREF_CONFIG, false);
-        prefs.PutString(PREF_WIFI_SSID, _wifi_ssid.c_str());
+        HAL::Prefs{}.PutWifiSsid(_wifi_ssid);
     }
 
     NotifyWatchers();
@@ -262,8 +231,7 @@ void Settings::SetWifiPass(std::string_view pass)
         if (_wifi_pass == pass)
             return;
         _wifi_pass = pass;
-        HAL::Prefs prefs(PREF_CONFIG, false);
-        prefs.PutString(PREF_WIFI_PASS, _wifi_pass.c_str());
+        HAL::Prefs{}.PutWifiPass(_wifi_pass);
     }
 
     NotifyWatchers();

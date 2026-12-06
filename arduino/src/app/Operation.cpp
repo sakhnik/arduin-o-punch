@@ -16,11 +16,6 @@ namespace {
 
 constexpr const int TIME_TO_SLEEP_MS = 500;
 
-constexpr const char *const PREF_STATS = "stats";
-constexpr const char *const PREF_PREV_TRANSITION = "prev-trans";
-constexpr const char *const PREF_PREV_MODE = "prev-mode";
-constexpr const char *const PREF_TIMES = "times";
-
 } //namespace;
 
 Operation::Operation(Buzzer &buzzer, Settings &settings, OutMux &outMux, Bluetooth &bluetooth, Network &network)
@@ -50,13 +45,12 @@ int Operation::Setup()
 
     if (HAL::Platform::HasBootLog()) {
         // Restore the previous mode to preserve the accurate statistics
-        HAL::Prefs prefs(PREF_STATS, true);
-        prevTransitionTime = prefs.GetU32(PREF_PREV_TRANSITION, HAL::RTC::Now().ToUnix());
-        auto prevMode = prefs.GetU8(PREF_PREV_MODE, static_cast<uint8_t>(Mode::Sleep));
+        prevTransitionTime = HAL::Prefs{}.GetPrevTransition(HAL::RTC::Now().ToUnix());
+        auto prevMode = HAL::Prefs{}.GetPrevMode(static_cast<uint8_t>(Mode::Sleep));
         if (prevMode < static_cast<uint8_t>(Mode::Count)) {
             mode = static_cast<Mode>(prevMode);
         }
-        prefs.GetBytes(PREF_TIMES, reinterpret_cast<uint8_t *>(timeStats.data()), sizeof(timeStats));
+        HAL::Prefs{}.GetPrevTimes(reinterpret_cast<uint8_t *>(timeStats.data()), sizeof(timeStats));
     } else {
         prevTransitionTime = HAL::RTC::Now().ToUnix();
     }
@@ -164,9 +158,8 @@ void Operation::TransitionTo(Mode nextMode, bool silent)
         HAL::LockGuard lock{mutex};
         timeStats[static_cast<size_t>(mode)] += now - prevTransitionTime;
         prevTransitionTime = now;
-        HAL::Prefs prefs(PREF_STATS, false);
-        prefs.PutU32(PREF_PREV_TRANSITION, now);
-        prefs.PutU8(PREF_PREV_MODE, static_cast<uint8_t>(nextMode));
+        HAL::Prefs{}.PutPrevTransition(now);
+        HAL::Prefs{}.PutPrevMode(static_cast<uint8_t>(nextMode));
     }
 
     mode = nextMode;
@@ -208,9 +201,8 @@ void Operation::TransitionTo(Mode nextMode, bool silent)
 
 void Operation::EnterSleep()
 {
-    HAL::Prefs prefs(PREF_STATS, false);
-    prefs.PutU32(PREF_PREV_TRANSITION, prevTransitionTime);
-    prefs.PutBytes(PREF_TIMES, reinterpret_cast<const uint8_t *>(timeStats.data()), sizeof(timeStats));
+    HAL::Prefs{}.PutPrevTransition(prevTransitionTime);
+    HAL::Prefs{}.PutPrevTimes(reinterpret_cast<const uint8_t *>(timeStats.data()), sizeof(timeStats));
 
     HAL::Platform::DeepSleep();
 

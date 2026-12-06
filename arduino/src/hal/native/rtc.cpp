@@ -9,8 +9,6 @@ namespace HAL {
 
 using namespace std::chrono;
 
-static constexpr const char *RTC_PREFS_NAMESPACE = "rtc";
-static constexpr const char *RTC_PREFS_OFFSET_KEY = "offset";
 
 // Unix timestamp of 2000-01-01 00:00:00 UTC
 static constexpr int64_t RTC_EPOCH_2000 = 946684800;
@@ -26,8 +24,7 @@ static int64_t HostSeconds()
 
 static void StoreOffset(int32_t offset)
 {
-    Prefs prefs(RTC_PREFS_NAMESPACE, false);
-    prefs.PutU32(RTC_PREFS_OFFSET_KEY, static_cast<uint32_t>(offset));
+    HAL::Prefs{}.PutRtcOffset(static_cast<uint32_t>(offset));
 }
 
 bool RTC::Setup()
@@ -36,11 +33,9 @@ bool RTC::Setup()
     bool stored;
 
     {
-        Prefs prefs(RTC_PREFS_NAMESPACE, false);
-
         // The key is absent only if both reads return their own default
-        uint32_t a = prefs.GetU32(RTC_PREFS_OFFSET_KEY, 0);
-        uint32_t b = prefs.GetU32(RTC_PREFS_OFFSET_KEY, UINT32_MAX);
+        uint32_t a = HAL::Prefs{}.GetRtcOffset(0);
+        uint32_t b = HAL::Prefs{}.GetRtcOffset(UINT32_MAX);
         stored = (a == b);
 
         if (stored)
@@ -49,7 +44,7 @@ bool RTC::Setup()
             offset = static_cast<int32_t>(-HostSeconds()); // clock reads 2000-01-01 00:00:00 right now
 
         if (!stored)
-            prefs.PutU32(RTC_PREFS_OFFSET_KEY, static_cast<uint32_t>(offset));
+            HAL::Prefs{}.PutRtcOffset(static_cast<uint32_t>(offset));
     }
 
     std::lock_guard lock(rtc_mutex);
