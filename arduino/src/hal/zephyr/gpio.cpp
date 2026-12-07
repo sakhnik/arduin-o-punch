@@ -21,7 +21,6 @@ void GpioModeOutput(int pin)
 
 void GpioWrite(int pin, bool value)
 {
-    printf("PIN %d -> %d\n", pin, (int)value);
     if (pin == BUZZER_PIN)
         gpio_pin_set_dt(&led, !value);
 }

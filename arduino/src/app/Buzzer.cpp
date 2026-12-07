@@ -15,7 +15,12 @@ void Buzzer::Setup()
 
     _queue.Setup(8, sizeof(Melody));
 
-    _task.Setup(TaskEntry, this, "buzzer", 2048, 1);
+#ifdef ESP32
+    int priority = 1;
+#else
+    int priority = 0;
+#endif
+    _task.Setup(TaskEntry, this, "buzzer", 2048, priority);
 }
 
 void Buzzer::Play(const Melody &melody)

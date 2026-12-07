@@ -115,12 +115,16 @@ int main(int argc, char *argv[])
 
 int main(void)
 {
+    auto prev = HAL::Millis();
     setup();
     while (true) {
         loop();
         HAL::Task::Yield();
-        //buzzer.SignalOk();
-        HAL::Delay(500);
+        auto now = HAL::Millis();
+        if (now - prev > 5000) {
+            prev = now;
+            buzzer.SignalOk();
+        }
     }
     return 0;
 }
