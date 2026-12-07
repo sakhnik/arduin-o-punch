@@ -25,7 +25,7 @@ void Shell::Setup()
 {
     _rxQueue.Setup(128, sizeof(char));
 
-    // run with low priority to avoid deadlock with tinyusb CDC
+    // ESP32: run with low priority to avoid deadlock with tinyusb CDC
     _task.Setup(TaskEntry, this, "shell", 4096, 0);
 
     _outMux.Println();

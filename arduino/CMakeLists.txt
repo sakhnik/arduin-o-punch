@@ -24,6 +24,8 @@ target_sources(app PRIVATE
     include/hal/task.hpp
     src/app/ActivityCounter.cpp
     src/app/ActivityCounter.hpp
+    src/app/Bluetooth.cpp
+    src/app/Bluetooth.hpp
     src/app/Buzzer.cpp
     src/app/Buzzer.hpp
     src/app/OutMux.cpp
@@ -42,6 +44,10 @@ target_sources(app PRIVATE
     src/hal/zephyr/task.cpp
     src/hal/zephyr/time.cpp
     src/main.cpp
+    src/zephyr/Bluetooth.cpp
+    src/zephyr/Bluetooth.hpp
+    src/zephyr/ShellService.c
+    src/zephyr/ShellService.h
 )
 
 target_include_directories(app PRIVATE

@@ -3,6 +3,8 @@
 # include "../esp32/Bluetooth.hpp"
 #elif defined(NATIVE)
 # include "../native/Bluetooth.hpp"
+#elif defined(__ZEPHYR__)
+# include "../zephyr/Bluetooth.hpp"
 #else
 # include <climits>
 #endif
@@ -13,6 +15,8 @@ namespace {
 using ImplT = Esp32::Bluetooth;
 #elif defined(NATIVE)
 using ImplT = Native::Bluetooth;
+#elif defined(__ZEPHYR__)
+using ImplT = Nrf::Bluetooth;
 #else
 
 struct Impl

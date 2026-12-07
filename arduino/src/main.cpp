@@ -3,9 +3,9 @@
 #include "app/Settings.hpp"
 #include "app/OutMux.hpp"
 #include "app/Shell.hpp"
+#include "app/Bluetooth.hpp"
 
 #ifndef __ZEPHYR__
-#include "app/Bluetooth.hpp"
 #include "app/Network.hpp"
 #include "app/Operation.hpp"
 #include "Printer.hpp"
@@ -18,9 +18,9 @@ Buzzer buzzer;
 Settings settings{buzzer};
 OutMux outMux;
 Shell shell{outMux, settings, buzzer};
+Bluetooth bluetooth{outMux, settings, shell};
 
 #ifndef __ZEPHYR__
-Bluetooth bluetooth{outMux, settings, shell};
 Network network{outMux, settings, shell, buzzer};
 Operation operation{buzzer, settings, outMux, bluetooth, network};
 #endif
@@ -54,7 +54,11 @@ void setup()
 
 #ifndef __ZEPHYR__
     shell.SetOperation(&operation);
+#endif
+
     bluetooth.Setup();
+
+#ifndef __ZEPHYR__
 
 #if defined(ENABLE_WIFI) && ENABLE_WIFI
     network.Setup();
@@ -117,13 +121,18 @@ int main(void)
 {
     auto prev = HAL::Millis();
     setup();
+    bool on = false;
     while (true) {
         loop();
         HAL::Task::Yield();
         auto now = HAL::Millis();
-        if (now - prev > 5000) {
+        if (now - prev > 10000) {
             prev = now;
-            buzzer.SignalOk();
+            //buzzer.SignalOk();
+            if (!on) {
+                bluetooth.SwitchOn();
+                on = true;
+            }
         }
     }
     return 0;
