@@ -1,3 +1,4 @@
+#ifndef PROMICRO
 
 #include "app/Buzzer.hpp"
 #include "app/Settings.hpp"
@@ -92,3 +93,29 @@ int main(int argc, char *argv[])
 }
 
 #endif //NATIVE
+#else //PROMICRO
+
+#include <Arduino.h>
+#include <Adafruit_TinyUSB.h>
+#include <bluefruit.h>
+
+bool ok = false;
+
+void setup()
+{
+    Serial.begin(115200);
+
+    ok = Bluefruit.begin();
+    Bluefruit.setName("AOP");
+
+    Bluefruit.Advertising.addFlags(BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE);
+    Bluefruit.Advertising.addName();
+    ok = ok && Bluefruit.Advertising.start(0);  // 0 = no timeout
+}
+
+void loop()
+{
+    delay(2000);
+    Serial.println(ok ? "BLE advertising" : "BLE failed");
+}
+#endif //PROMICRO

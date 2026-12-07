@@ -1,0 +1,3 @@
+[submodule "arduino/external/nicenano"]
+	path = arduino/external/nicenano
+	url = https://github.com/ICantMakeThings/Nicenano-NRF52-Supermini-PlatformIO-Support
