@@ -1,7 +1,7 @@
 #include "app/Buzzer.hpp"
+#include "app/Settings.hpp"
 
 #ifndef PROMICRO
-#include "app/Settings.hpp"
 #include "app/Shell.hpp"
 #include "app/Bluetooth.hpp"
 #include "app/Network.hpp"
@@ -19,8 +19,8 @@
 #endif
 
 Buzzer buzzer;
-#ifndef PROMICRO
 Settings settings{buzzer};
+#ifndef PROMICRO
 OutMux outMux;
 Shell shell{outMux, settings, buzzer};
 
@@ -37,9 +37,9 @@ void setup()
     HAL::Gpio::Setup();
 
     buzzer.Setup();
-#ifndef PROMICRO
     settings.Setup();
 
+#ifndef PROMICRO
     if (operation.Setup()) {
         while (true) {
             HAL::Delay(1000);
@@ -52,12 +52,12 @@ void setup()
 
     bool initialization_ok = true;
 
-#ifndef PROMICRO
     if (settings.IsKeyDefault()) {
         buzzer.SignalDefaultKey();
         initialization_ok = false;
     }
 
+#ifndef PROMICRO
     shell.Setup();
 
     shell.SetOperation(&operation);
