@@ -1,11 +1,11 @@
 #include "app/Buzzer.hpp"
 #include "app/Settings.hpp"
+#include "app/OutMux.hpp"
+#include "app/Shell.hpp"
 
 #ifndef PROMICRO
-#include "app/Shell.hpp"
 #include "app/Bluetooth.hpp"
 #include "app/Network.hpp"
-#include "app/OutMux.hpp"
 #include "app/Operation.hpp"
 #include "Printer.hpp"
 #endif
@@ -20,10 +20,10 @@
 
 Buzzer buzzer;
 Settings settings{buzzer};
-#ifndef PROMICRO
 OutMux outMux;
 Shell shell{outMux, settings, buzzer};
 
+#ifndef PROMICRO
 Bluetooth bluetooth{outMux, settings, shell};
 Network network{outMux, settings, shell, buzzer};
 Operation operation{buzzer, settings, outMux, bluetooth, network};
@@ -57,9 +57,9 @@ void setup()
         initialization_ok = false;
     }
 
-#ifndef PROMICRO
     shell.Setup();
 
+#ifndef PROMICRO
     shell.SetOperation(&operation);
     bluetooth.Setup();
 
@@ -91,8 +91,8 @@ void loop()
     while (HAL::Serial::Available()) {
         auto ch = HAL::Serial::Read();
         if (0 < ch && ch < 0xf0) {
-#ifndef PROMICRO
             shell.PutChar(ch);
+#ifndef PROMICRO
             operation.TransitionToActive();
 #endif
         }
@@ -100,9 +100,8 @@ void loop()
 
 #ifndef PROMICRO
     operation.Loop();
-#else
-    delay(1000);
 #endif //PROMICRO
+    HAL::Task::Yield();
 }
 
 #ifdef NATIVE

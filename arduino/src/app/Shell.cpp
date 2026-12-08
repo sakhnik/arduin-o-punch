@@ -23,8 +23,14 @@ void Shell::Setup()
 {
     _rxQueue.Setup(128, sizeof(char));
 
-    // run with low priority to avoid deadlock with tinyusb CDC
-    _task.Setup(TaskEntry, this, "shell", 4096, 0);
+    _task.Setup(TaskEntry, this, "shell", 4096,
+#ifndef PROMICRO
+        // run with low priority to avoid deadlock with tinyusb CDC
+        0
+#else
+        1
+#endif
+    );
 
     _outMux.Println();
     _PrintPrompt();
@@ -290,6 +296,7 @@ void Shell::_Process(std::string_view buffer)
         _SetKnownKeys(buffer.substr(11));
     } else if (StartsWith(buffer, "known-keys")) {
         _PrintKnownKeys();
+#ifndef PROMICRO
     } else if (_operation && StartsWith(buffer, "stats-reset")) {
         _operation->ResetStats();
         auto stats = _operation->GetStats();
@@ -297,6 +304,7 @@ void Shell::_Process(std::string_view buffer)
     } else if (_operation && (StartsWith(buffer, "log") || StartsWith(buffer, "stats"))) {
         auto stats = _operation->GetStats();
         stats.Print(_outMux);
+#endif //PROMICRO
     } else {
         if (buffer[0] != '\r' && buffer[0] != '\n') {
             _outMux.Print(F("Unknown command: "));
