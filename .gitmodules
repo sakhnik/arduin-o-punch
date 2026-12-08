@@ -1,3 +1,6 @@
 [submodule "arduino/external/nicenano"]
 	path = arduino/external/nicenano
 	url = https://github.com/ICantMakeThings/Nicenano-NRF52-Supermini-PlatformIO-Support
+[submodule "arduino/external/nrf_dfu"]
+	path = arduino/external/nrf_dfu
+	url = https://github.com/recrof/nrf_dfu_py

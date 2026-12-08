@@ -2,10 +2,10 @@
 #include "app/Settings.hpp"
 #include "app/OutMux.hpp"
 #include "app/Shell.hpp"
-
-#ifndef PROMICRO
 #include "app/Bluetooth.hpp"
 #include "app/Network.hpp"
+
+#ifndef PROMICRO
 #include "app/Operation.hpp"
 #include "Printer.hpp"
 #endif
@@ -22,10 +22,10 @@ Buzzer buzzer;
 Settings settings{buzzer};
 OutMux outMux;
 Shell shell{outMux, settings, buzzer};
-
-#ifndef PROMICRO
 Bluetooth bluetooth{outMux, settings, shell};
 Network network{outMux, settings, shell, buzzer};
+
+#ifndef PROMICRO
 Operation operation{buzzer, settings, outMux, bluetooth, network};
 #else
 #include <Arduino.h>
@@ -61,15 +61,18 @@ void setup()
 
 #ifndef PROMICRO
     shell.SetOperation(&operation);
+#endif
     bluetooth.Setup();
+    bluetooth.SwitchOn();
 
 #if defined(ENABLE_WIFI) && ENABLE_WIFI
     network.Setup();
 #endif
 
+#ifndef PROMICRO
     operation.SetupLate();
-
 #endif //PROMICRO
+
     if (initialization_ok) {
 #ifndef PROMICRO
         if (HAL::Platform::WasResetWakeup()) {
@@ -82,8 +85,6 @@ void setup()
 #endif //PROMICRO
     }
 }
-
-uint32_t prevMs = 0;
 
 void loop()
 {
@@ -100,8 +101,9 @@ void loop()
 
 #ifndef PROMICRO
     operation.Loop();
+#else
+    delay(100);
 #endif //PROMICRO
-    HAL::Task::Yield();
 }
 
 #ifdef NATIVE
