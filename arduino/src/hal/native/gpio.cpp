@@ -28,9 +28,9 @@ void Gpio::BuzzerOn(bool value)
     if (!::isatty(STDOUT_FILENO)) return;     // pipeline: do nothing
     hasLed = value;
     if (value)
-        buzzer.Stop();
-    else
         buzzer.Start();
+    else
+        buzzer.Stop();
     DisplayState();
 }
 
