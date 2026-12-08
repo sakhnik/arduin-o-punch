@@ -144,8 +144,7 @@ Prefs::~Prefs()
 
 uint8_t Prefs::GetId()
 {
-    uint8_t def = ID_DEFAULT;
-    return Load(PATH_ID, def);
+    return Load(PATH_ID, ID_DEFAULT);
 }
 
 void Prefs::PutId(uint8_t val)
@@ -155,7 +154,7 @@ void Prefs::PutId(uint8_t val)
 
 void Prefs::GetKey(KeyT &val)
 {
-    val = Load(PATH_KEY, KeyT{});
+    val = Load(PATH_KEY, KEY_DEFAULT);
 }
 
 void Prefs::PutKey(const KeyT &val)
@@ -195,8 +194,7 @@ void Prefs::PutKnownKeys(const KeysT &val)
 
 uint16_t Prefs::GetTActM()
 {
-    uint16_t def = T_ACT_M_DEFAULT;
-    return Load(PATH_T_ACT_M, def);
+    return Load(PATH_T_ACT_M, T_ACT_M_DEFAULT);
 }
 
 void Prefs::PutTActM(uint16_t val)
@@ -206,8 +204,7 @@ void Prefs::PutTActM(uint16_t val)
 
 uint16_t Prefs::GetTEcoM()
 {
-    uint16_t def = T_ECO_M_DEFAULT;
-    return Load(PATH_T_ECO_M, def);
+    return Load(PATH_T_ECO_M, T_ECO_M_DEFAULT);
 }
 
 void Prefs::PutTEcoM(uint16_t val)
