@@ -1,7 +1,6 @@
 #include "hal/time.hpp"
 
-#include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
+#include "freertos.hpp"
 #include <Arduino.h>
 
 namespace HAL {

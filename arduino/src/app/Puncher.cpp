@@ -1,3 +1,4 @@
+#ifndef PROMICRO
 #include "Puncher.hpp"
 #include "Settings.hpp"
 #include "aop/PunchCard.hpp"
@@ -280,3 +281,4 @@ AOP::ErrorCode Puncher::DoFormat()
     _outMux.Println();
     return AOP::ErrorCode::OK;
 }
+#endif //PROMICRO

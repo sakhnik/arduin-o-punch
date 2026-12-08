@@ -1,16 +1,23 @@
 #include "hal/gpio.hpp"
+#include "defs.h"
 #include <Arduino.h>
 
 namespace HAL {
 
-void GpioModeOutput(int pin)
+void Gpio::Setup()
 {
-    pinMode(pin, OUTPUT);
+    pinMode(BUZZER_PIN, OUTPUT);
+    pinMode(MOSFET_PIN, OUTPUT);
 }
 
-void GpioWrite(int pin, bool value)
+void Gpio::BuzzerOn(bool value)
 {
-    digitalWrite(pin, value ? HIGH : LOW);
+    digitalWrite(BUZZER_PIN, value ? LOW : HIGH);
+}
+
+void Gpio::MosfetOn(bool value)
+{
+    digitalWrite(MOSFET_PIN, value ? LOW : HIGH);
 }
 
 } //namespace HAL;

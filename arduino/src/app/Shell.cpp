@@ -294,13 +294,13 @@ void Shell::_Process(std::string_view buffer)
         _operation->ResetStats();
         auto stats = _operation->GetStats();
         stats.Print(_outMux);
-    } else if (_operation && StartsWith(buffer, "log") || StartsWith(buffer, "stats")) {
+    } else if (_operation && (StartsWith(buffer, "log") || StartsWith(buffer, "stats"))) {
         auto stats = _operation->GetStats();
         stats.Print(_outMux);
     } else {
         if (buffer[0] != '\r' && buffer[0] != '\n') {
             _outMux.Print(F("Unknown command: "));
-            for (int i = 0; i < buffer.length(); ++i) {
+            for (size_t i = 0; i < buffer.length(); ++i) {
                 _outMux.Print(' ');
                 _outMux.Print((int)buffer[i], 16);
             }

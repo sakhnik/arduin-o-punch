@@ -1,5 +1,4 @@
 #include "Buzzer.hpp"
-#include "defs.h"
 #include "ActivityCounter.hpp"
 #include "hal/gpio.hpp"
 #include "hal/time.hpp"
@@ -10,8 +9,7 @@ Buzzer::Buzzer()
 
 void Buzzer::Setup()
 {
-    HAL::GpioModeOutput(BUZZER_PIN);
-    HAL::GpioWrite(BUZZER_PIN, true);
+    HAL::Gpio::BuzzerOn(false);
 
     _queue.Setup(8, sizeof(Melody));
 
@@ -45,18 +43,18 @@ void Buzzer::TaskLoop()
         ActivityCounter::Scoped activity;
 
         uint8_t idx = 0;
-        bool state = true;
+        bool state = false;
 
         while (true) {
             if (!melody.sequence) {
-                HAL::GpioWrite(BUZZER_PIN, true);
+                HAL::Gpio::BuzzerOn(false);
                 break; // melody finished
             }
 
             uint8_t duration = melody.sequence[idx];
 
             if (duration == 0) {
-                HAL::GpioWrite(BUZZER_PIN, true);
+                HAL::Gpio::BuzzerOn(false);
                 break; // melody finished
             }
 
@@ -65,12 +63,12 @@ void Buzzer::TaskLoop()
                 if (_queue.Receive(&next, 0)) {
                     melody = next;
                     idx = 0;
-                    state = true;
+                    state = false;
                     continue;
                 }
             }
 
-            HAL::GpioWrite(BUZZER_PIN, state);
+            HAL::Gpio::BuzzerOn(state);
 
             state = !state;
             idx++;

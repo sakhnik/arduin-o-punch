@@ -1,5 +1,6 @@
-#ifndef PROMICRO
 #include "app/Buzzer.hpp"
+
+#ifndef PROMICRO
 #include "app/Settings.hpp"
 #include "app/Shell.hpp"
 #include "app/Bluetooth.hpp"
@@ -8,12 +9,17 @@
 #include "app/Operation.hpp"
 #include "Printer.hpp"
 #endif
+
 #include "hal/serial.hpp"
+#include "hal/gpio.hpp"
+
 #ifndef PROMICRO
 #include "hal/time.hpp"
 #include "hal/platform.hpp"
+#endif
 
 Buzzer buzzer;
+#ifndef PROMICRO
 Settings settings{buzzer};
 OutMux outMux;
 Shell shell{outMux, settings, buzzer};
@@ -28,9 +34,10 @@ Operation operation{buzzer, settings, outMux, bluetooth, network};
 void setup()
 {
     HAL::Serial::Setup();
+    HAL::Gpio::Setup();
 
-#ifndef PROMICRO
     buzzer.Setup();
+#ifndef PROMICRO
     settings.Setup();
 
     if (operation.Setup()) {
@@ -41,9 +48,11 @@ void setup()
     }
 
     settings.SetupLate();
+#endif
 
     bool initialization_ok = true;
 
+#ifndef PROMICRO
     if (settings.IsKeyDefault()) {
         buzzer.SignalDefaultKey();
         initialization_ok = false;
@@ -60,15 +69,21 @@ void setup()
 
     operation.SetupLate();
 
+#endif //PROMICRO
     if (initialization_ok) {
+#ifndef PROMICRO
         if (HAL::Platform::WasResetWakeup()) {
             buzzer.SignalE();
         } else {
-            buzzer.SignalOk();
-        }
-    }
 #endif //PROMICRO
+            buzzer.SignalOk();
+#ifndef PROMICRO
+        }
+#endif //PROMICRO
+    }
 }
+
+uint32_t prevMs = 0;
 
 void loop()
 {

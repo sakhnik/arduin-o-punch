@@ -67,7 +67,7 @@ void Settings::SetupLate()
 bool Settings::IsKeyDefault()
 {
     HAL::LockGuard lock{_dataMx};
-    for (int i = 0; i < KEY_SIZE; ++i) {
+    for (size_t i = 0; i < KEY_SIZE; ++i) {
         if (_key[i] != 0xff)
             return false;
     }

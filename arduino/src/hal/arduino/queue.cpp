@@ -1,7 +1,6 @@
 #include "hal/queue.hpp"
 
-#include <freertos/FreeRTOS.h>
-#include <freertos/queue.h>
+#include "freertos.hpp"
 
 namespace HAL {
 
