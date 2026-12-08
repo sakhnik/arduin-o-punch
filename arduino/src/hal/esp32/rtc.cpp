@@ -1,5 +1,5 @@
 #include "hal/rtc.hpp"
-#include "defs.h"
+#include "pins.h"
 #include <RTClib.h>
 
 namespace HAL {

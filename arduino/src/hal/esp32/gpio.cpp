@@ -1,5 +1,5 @@
 #include "hal/gpio.hpp"
-#include "defs.h"
+#include "pins.h"
 #include <Arduino.h>
 
 namespace HAL {

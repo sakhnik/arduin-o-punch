@@ -1,5 +1,5 @@
 #include "hal/mifare.hpp"
-#include "defs.h"
+#include "pins.h"
 #include <MFRC522v2.h>
 #include <MFRC522DriverSPI.h>
 #include <MFRC522DriverPinSimple.h>
@@ -68,7 +68,12 @@ MifareClassic mifareClassic;
 
 void Mifare::Setup()
 {
+#ifdef PROMICRO
+    SPI.setPins(SPI_MISO, SPI_SCK, SPI_MOSI);
+    SPI.begin();
+#else
     SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI, SPI_SS);
+#endif
     mfrc522.PCD_Init();  // Init MFRC522 board.
 }
 

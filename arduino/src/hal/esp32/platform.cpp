@@ -1,5 +1,5 @@
 #include "hal/platform.hpp"
-#include "defs.h"
+#include "pins.h"
 
 #include <SPI.h>
 #include <Wire.h>
