@@ -4,18 +4,14 @@
 #include "app/Shell.hpp"
 #include "app/Bluetooth.hpp"
 #include "app/Network.hpp"
-
-#ifndef PROMICRO
 #include "app/Operation.hpp"
 #include "Printer.hpp"
-#endif
-
 #include "hal/serial.hpp"
 #include "hal/gpio.hpp"
-
-#ifndef PROMICRO
 #include "hal/time.hpp"
 #include "hal/platform.hpp"
+#ifdef PROMICRO
+# include <Arduino.h>
 #endif
 
 Buzzer buzzer;
@@ -24,12 +20,7 @@ OutMux outMux;
 Shell shell{outMux, settings, buzzer};
 Bluetooth bluetooth{outMux, settings, shell};
 Network network{outMux, settings, shell, buzzer};
-
-#ifndef PROMICRO
 Operation operation{buzzer, settings, outMux, bluetooth, network};
-#else
-#include <Arduino.h>
-#endif //PROMICRO
 
 void setup()
 {
@@ -39,7 +30,6 @@ void setup()
     buzzer.Setup();
     settings.Setup();
 
-#ifndef PROMICRO
     if (operation.Setup()) {
         while (true) {
             HAL::Delay(1000);
@@ -48,7 +38,6 @@ void setup()
     }
 
     settings.SetupLate();
-#endif
 
     bool initialization_ok = true;
 
@@ -58,31 +47,25 @@ void setup()
     }
 
     shell.Setup();
-
-#ifndef PROMICRO
     shell.SetOperation(&operation);
-#endif
+
     bluetooth.Setup();
+#ifdef PROMICRO
     bluetooth.SwitchOn();
+#endif
 
 #if defined(ENABLE_WIFI) && ENABLE_WIFI
     network.Setup();
 #endif
 
-#ifndef PROMICRO
     operation.SetupLate();
-#endif //PROMICRO
 
     if (initialization_ok) {
-#ifndef PROMICRO
         if (HAL::Platform::WasResetWakeup()) {
             buzzer.SignalE();
         } else {
-#endif //PROMICRO
             buzzer.SignalOk();
-#ifndef PROMICRO
         }
-#endif //PROMICRO
     }
 }
 
@@ -93,17 +76,11 @@ void loop()
         auto ch = HAL::Serial::Read();
         if (0 < ch && ch < 0xf0) {
             shell.PutChar(ch);
-#ifndef PROMICRO
             operation.TransitionToActive();
-#endif
         }
     }
 
-#ifndef PROMICRO
     operation.Loop();
-#else
-    delay(100);
-#endif //PROMICRO
 }
 
 #ifdef NATIVE

@@ -1,4 +1,3 @@
-#ifndef PROMICRO
 #include "Puncher.hpp"
 #include "Settings.hpp"
 #include "aop/PunchCard.hpp"
@@ -7,8 +6,6 @@
 #include "OutMux.hpp"
 #include "hal/time.hpp"
 #include "hal/mifare.hpp"
-
-#include <endian.h>
 
 namespace {
 
@@ -281,4 +278,3 @@ AOP::ErrorCode Puncher::DoFormat()
     _outMux.Println();
     return AOP::ErrorCode::OK;
 }
-#endif //PROMICRO

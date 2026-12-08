@@ -296,7 +296,6 @@ void Shell::_Process(std::string_view buffer)
         _SetKnownKeys(buffer.substr(11));
     } else if (StartsWith(buffer, "known-keys")) {
         _PrintKnownKeys();
-#ifndef PROMICRO
     } else if (_operation && StartsWith(buffer, "stats-reset")) {
         _operation->ResetStats();
         auto stats = _operation->GetStats();
@@ -304,7 +303,6 @@ void Shell::_Process(std::string_view buffer)
     } else if (_operation && (StartsWith(buffer, "log") || StartsWith(buffer, "stats"))) {
         auto stats = _operation->GetStats();
         stats.Print(_outMux);
-#endif //PROMICRO
     } else {
         if (buffer[0] != '\r' && buffer[0] != '\n') {
             _outMux.Print(F("Unknown command: "));
