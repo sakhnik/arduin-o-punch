@@ -1,5 +1,4 @@
 #ifndef PROMICRO
-
 #include "app/Buzzer.hpp"
 #include "app/Settings.hpp"
 #include "app/Shell.hpp"
@@ -8,7 +7,9 @@
 #include "app/OutMux.hpp"
 #include "app/Operation.hpp"
 #include "Printer.hpp"
+#endif
 #include "hal/serial.hpp"
+#ifndef PROMICRO
 #include "hal/time.hpp"
 #include "hal/platform.hpp"
 
@@ -20,11 +21,15 @@ Shell shell{outMux, settings, buzzer};
 Bluetooth bluetooth{outMux, settings, shell};
 Network network{outMux, settings, shell, buzzer};
 Operation operation{buzzer, settings, outMux, bluetooth, network};
+#else
+#include <Arduino.h>
+#endif //PROMICRO
 
 void setup()
 {
     HAL::Serial::Setup();
 
+#ifndef PROMICRO
     buzzer.Setup();
     settings.Setup();
 
@@ -62,6 +67,7 @@ void setup()
             buzzer.SignalOk();
         }
     }
+#endif //PROMICRO
 }
 
 void loop()
@@ -70,12 +76,18 @@ void loop()
     while (HAL::Serial::Available()) {
         auto ch = HAL::Serial::Read();
         if (0 < ch && ch < 0xf0) {
+#ifndef PROMICRO
             shell.PutChar(ch);
             operation.TransitionToActive();
+#endif
         }
     }
 
+#ifndef PROMICRO
     operation.Loop();
+#else
+    delay(1000);
+#endif //PROMICRO
 }
 
 #ifdef NATIVE
@@ -93,29 +105,3 @@ int main(int argc, char *argv[])
 }
 
 #endif //NATIVE
-#else //PROMICRO
-
-#include <Arduino.h>
-#include <Adafruit_TinyUSB.h>
-#include <bluefruit.h>
-
-bool ok = false;
-
-void setup()
-{
-    Serial.begin(115200);
-
-    ok = Bluefruit.begin();
-    Bluefruit.setName("AOP");
-
-    Bluefruit.Advertising.addFlags(BLE_GAP_ADV_FLAGS_LE_ONLY_GENERAL_DISC_MODE);
-    Bluefruit.Advertising.addName();
-    ok = ok && Bluefruit.Advertising.start(0);  // 0 = no timeout
-}
-
-void loop()
-{
-    delay(2000);
-    Serial.println(ok ? "BLE advertising" : "BLE failed");
-}
-#endif //PROMICRO
