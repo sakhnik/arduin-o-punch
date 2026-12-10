@@ -1,91 +1,160 @@
 #include "hal/platform.hpp"
 #include "pins.h"
 
+#include <Arduino.h>
 #include <SPI.h>
 #include <Wire.h>
+#include <nrf_soc.h>
+#include <nrf_sdm.h>
+#include <nrf_gpio.h>
 
 namespace HAL {
 
+// Pins driven LOW during sleep (MOSFET gate, buzzer, LED) so nothing leaks current.
+// On nRF52 the output latch is retained in System OFF, so no hold API is needed.
+static constexpr const int LOW_PINS[] = {MOSFET_PIN, BUZZER_PIN, LED_PIN};
+
+namespace {
+
+// Pin number -> physical nRF GPIO (P0.x / P1.x)
+inline uint32_t Phys(int pin) { return g_ADigitalPinMap[pin]; }
+
+// Use SoftDevice API when it is running, raw registers otherwise
+inline bool SdEnabled()
+{
+    uint8_t en = 0;
+    sd_softdevice_is_enabled(&en);
+    return en;
+}
+
+// GPREGRET2 layout: bit7 = "going to deep sleep" flag, bit6 = valid, bits5..0 = boot count
+constexpr uint8_t FLAG_SLEEP = 0x80;
+constexpr uint8_t FLAG_VALID = 0x40;
+constexpr uint8_t COUNT_MASK = 0x3F;
+
+inline uint8_t GpregGet() { return NRF_POWER->GPREGRET2; }
+
+inline void GpregSet(uint8_t v)
+{
+    if (SdEnabled()) {
+        sd_power_gpregret_clr(1, 0xFF);
+        sd_power_gpregret_set(1, v);
+    } else {
+        NRF_POWER->GPREGRET2 = v;
+    }
+}
+
+// Captured in a static constructor, before main() and before anything touches the registers
+struct BootInfo
+{
+    BootInfo()
+    {
+        resetReas = NRF_POWER->RESETREAS;
+        uint8_t g = GpregGet();
+
+        reliable = (g & FLAG_VALID) != 0;
+        wokeFromSleep = reliable && (g & FLAG_SLEEP);
+
+        uint8_t count = reliable ? (g & COUNT_MASK) : 0;
+        bootCount = count + 1;
+
+        GpregSet(FLAG_VALID | (bootCount & COUNT_MASK));   // clears the sleep flag too
+    }
+
+    uint32_t resetReas;
+    uint32_t bootCount;
+    bool reliable;
+    bool wokeFromSleep;
+} BOOT;
+
+} // namespace
+
 void Platform::Setup()
 {
+    // After a System OFF wake the chip has reset, so pins are in their default state.
+    // Drive them LOW right away so the MOSFET, buzzer and LED stay off while the app starts.
+    for (int pin : LOW_PINS) {
+        pinMode(pin, OUTPUT);
+        digitalWrite(pin, LOW);
+    }
+
+    pinMode(WAKEUP_PIN, INPUT_PULLUP);
 }
 
-void Platform::SetPowerNormal()
-{
-}
-
-void Platform::SetPowerRadio()
-{
-}
+void Platform::SetPowerNormal() { /* nRF52840 has no CPU frequency scaling */ }
+void Platform::SetPowerRadio()  { /* ditto */ }
 
 void Platform::DeepSleep()
 {
+    // SENSE is level-based: if the pin is already LOW we would wake immediately.
+    // Wait until the switch is released (HIGH) first.
+    pinMode(WAKEUP_PIN, INPUT_PULLUP);
+    while (digitalRead(WAKEUP_PIN) == LOW) {
+        delay(10);
+    }
+
+    // Stop buses
+    SPI.end();
+    Wire.end();
+
+    // Disconnect SPI/I2C pins completely (input buffer off, no pull)
+    for (int pin : {SPI_MOSI, SPI_MISO, SPI_SCK, SPI_SS, I2C_SDA, I2C_SCL}) {
+        nrf_gpio_cfg_default(Phys(pin));
+    }
+
+    // Drive and keep the "off" pins LOW
+    for (int pin : LOW_PINS) {
+        pinMode(pin, OUTPUT);
+        digitalWrite(pin, LOW);
+    }
+
+    // Wake on LOW (internal pull-up + sense LOW)
+    pinMode(WAKEUP_PIN, INPUT_PULLUP_SENSE);
+
+    // Remember that this was a deliberate deep sleep
+    GpregSet(GpregGet() | FLAG_SLEEP);
+
+    delay(100);
+
+    if (SdEnabled()) {
+        sd_power_system_off();
+    } else {
+        NRF_POWER->SYSTEMOFF = 1;
+        __DSB();
+        while (true) { __WFE(); }
+    }
 }
 
 void Platform::LightSleep(int timeMs)
 {
+    // FreeRTOS tickless idle: CPU sleeps (WFE) between RTC ticks, RAM and state preserved
     delay(timeMs);
 }
 
 bool Platform::WasResetWakeup()
 {
-    return false;
+    return BOOT.wokeFromSleep;
 }
-
-//namespace {
-//
-//static RTC_DATA_ATTR uint32_t magic;
-//static RTC_DATA_ATTR uint32_t bootCount;
-//static RTC_DATA_ATTR uint32_t lastResetReason;
-//
-//struct RtcLog
-//{
-//public:
-//    RtcLog()
-//    {
-//        isRTCReliable = magic == 0xCAFEBABE;
-//        if (!isRTCReliable) {
-//            bootCount = 0;
-//            magic = 0xCAFEBABE;
-//        }
-//
-//        ++bootCount;
-//        lastResetReason = esp_reset_reason();
-//    }
-//
-//    bool IsReliable() { return isRTCReliable; }
-//
-//private:
-//    bool isRTCReliable = false;
-//} RTC_LOG;
-//
-//} //namespace;
 
 bool Platform::HasBootLog()
 {
-    return false;
+    return BOOT.reliable;
 }
 
 Platform::BootLog Platform::GetBootLog()
 {
     BootLog log;
-    log.bootCount = 1;
-//    log.bootCount = bootCount;
-//
-//    switch (static_cast<esp_reset_reason_t>(lastResetReason)) {
-//    case ESP_RST_UNKNOWN: 	log.lastResetReason = "UNKNOWN";    break;
-//    case ESP_RST_POWERON:   log.lastResetReason = "POWERON";    break;
-//    case ESP_RST_EXT:       log.lastResetReason = "EXT";        break;
-//    case ESP_RST_SW:        log.lastResetReason = "SW";         break;
-//    case ESP_RST_PANIC:     log.lastResetReason = "PANIC";      break;
-//    case ESP_RST_INT_WDT:   log.lastResetReason = "INT_WDT"; 	break;
-//    case ESP_RST_TASK_WDT:  log.lastResetReason = "TASK_WDT"; 	break;
-//    case ESP_RST_WDT:       log.lastResetReason = "WDT";        break;
-//    case ESP_RST_DEEPSLEEP: log.lastResetReason = "DEEPSLEEP";  break;
-//    case ESP_RST_BROWNOUT:  log.lastResetReason = "BROWNOUT";   break;
-//    case ESP_RST_SDIO:      log.lastResetReason = "SDIO";       break;
-//    }
+    log.bootCount = BOOT.bootCount;
+
+    uint32_t r = BOOT.resetReas;
+    if (BOOT.wokeFromSleep || (r & (1UL << 16))) log.lastResetReason = "DEEPSLEEP"; // OFF: GPIO sense wake
+    else if (r & (1UL << 0))  log.lastResetReason = "EXT";      // reset pin
+    else if (r & (1UL << 1))  log.lastResetReason = "WDT";
+    else if (r & (1UL << 2))  log.lastResetReason = "SW";
+    else if (r & (1UL << 3))  log.lastResetReason = "LOCKUP";
+    else if (r == 0)          log.lastResetReason = "POWERON";
+    else                      log.lastResetReason = "UNKNOWN";
     return log;
 }
 
-} //namespace HAL;
+} // namespace HAL

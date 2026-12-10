@@ -5,6 +5,7 @@
 constexpr const auto LED_PIN = PIN_011;
 constexpr const auto BUZZER_PIN = PIN_024;
 constexpr const auto MOSFET_PIN = PIN_013;
+constexpr const auto WAKEUP_PIN = PIN_002;
 
 constexpr const auto I2C_SCL = PIN_WIRE_SCL;
 constexpr const auto I2C_SDA = PIN_WIRE_SDA;

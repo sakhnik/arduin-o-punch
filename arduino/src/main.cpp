@@ -50,9 +50,6 @@ void setup()
     shell.SetOperation(&operation);
 
     bluetooth.Setup();
-#ifdef PROMICRO
-    bluetooth.SwitchOn();
-#endif
 
 #if defined(ENABLE_WIFI) && ENABLE_WIFI
     network.Setup();
