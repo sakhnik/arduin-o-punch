@@ -243,7 +243,8 @@ bool Operation::CheckSnooze()
     }
 #endif
 
-    if (mode == Mode::Eco && millisNow - prevCardTimeMs >= settings.GetEcoMs()) {
+    if (mode == Mode::Eco && millisNow - prevCardTimeMs >= settings.GetEcoMs()
+            && !ActivityCounter::Instance().IsBusy()) {
         TransitionTo(Mode::Sleep);
         // Never reached
         return false;
