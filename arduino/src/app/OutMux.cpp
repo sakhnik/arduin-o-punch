@@ -24,7 +24,7 @@ size_t OutMux::Write(const uint8_t *buffer, size_t size)
         auto start = HAL::Millis();
         auto ret = HAL::Serial::Write(buffer, size);
         auto finish = HAL::Millis();
-        if (finish - start > 50) {
+        if (finish - start > 100) {
             _enable_serial = false;
         }
         return ret;

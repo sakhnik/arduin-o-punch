@@ -65,7 +65,7 @@ void Shell::_Task()
         // Compute how long we may block
         uint32_t waitMs = HAL::Queue::WaitForever;
 
-        if (buffer.length()) {
+        if (echo_idx < buffer.length()) {
             int32_t remaining = (int32_t)(echo_timeout - HAL::Millis());
 
             if (remaining <= 0)
