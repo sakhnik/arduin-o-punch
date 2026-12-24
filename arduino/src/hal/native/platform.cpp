@@ -40,6 +40,17 @@ bool Platform::WasResetWakeup()
     return went_to_sleep;
 }
 
+const char *Platform::GetName()
+{
+    return "native";
+}
+
+const char *Platform::GetModeCurrents()
+{
+    // Order: Active, Eco, BLE, WiFi, Sleep
+    return "20,10,100,100,0.05";
+}
+
 bool Platform::HasBootLog()
 {
     return false;

@@ -108,6 +108,17 @@ private:
 
 } //namespace;
 
+const char *Platform::GetName()
+{
+    return "esp";
+}
+
+const char *Platform::GetModeCurrents()
+{
+    // Order: Active, Eco, BLE, WiFi, Sleep
+    return "20,10,100,100,0.05";
+}
+
 bool Platform::HasBootLog()
 {
     return RTC_LOG.IsReliable();

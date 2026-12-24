@@ -136,6 +136,17 @@ bool Platform::WasResetWakeup()
     return BOOT.wokeFromSleep;
 }
 
+const char *Platform::GetName()
+{
+    return "nrf";
+}
+
+const char *Platform::GetModeCurrents()
+{
+    // Order: Active, Eco, BLE, WiFi, Sleep
+    return "5,3,8,0,0.01";
+}
+
 bool Platform::HasBootLog()
 {
     return BOOT.reliable;

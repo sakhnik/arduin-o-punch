@@ -6,6 +6,8 @@
 #include "OutMux.hpp"
 #include "hal/time.hpp"
 #include "hal/mifare.hpp"
+#include <iterator>
+#include <string>
 
 namespace {
 
@@ -116,7 +118,7 @@ AOP::ErrorCode Puncher::DoPunch()
             buf.push_back(0);
             buf.push_back(0);
             // version
-            buf.push_back(0);
+            buf.push_back(1);
             // time stats
             for (int i = 0; i < static_cast<int>(OperationMode::Count); ++i) {
                 buf.push_back(stats.timeStats[i] & 0xff);
@@ -124,6 +126,12 @@ AOP::ErrorCode Puncher::DoPunch()
                 buf.push_back((stats.timeStats[i] >> 16) & 0xff);
                 buf.push_back((stats.timeStats[i] >> 24) & 0xff);
             }
+            // currents (mA) per mode, CSV
+            buf.push_back(stats.currents.size() & 0xff);
+            buf.append(stats.currents);
+            // platform id
+            buf.push_back(stats.platform.size() & 0xff);
+            buf.append(stats.platform);
             // boot log
             buf.push_back(stats.bootCount & 0xff);
             buf.push_back((stats.bootCount >> 8) & 0xff);
@@ -189,14 +197,10 @@ AOP::ErrorCode Puncher::DoReadOut()
 
         void SetDebugInfo(const std::string &dump) override
         {
+            constexpr const size_t COUNT = static_cast<size_t>(OperationMode::Count);
             constexpr const size_t SIZE_OFFSET = 0;
             constexpr const size_t VERSION_OFFSET = SIZE_OFFSET + 2;
-            constexpr const size_t TIME_OFFSET = VERSION_OFFSET + 1;
-            constexpr const size_t BOOT_OFFSET = TIME_OFFSET + 4 * static_cast<int>(OperationMode::Count);
-            constexpr const size_t REASON_OFFSET = BOOT_OFFSET + 2;
-            constexpr const size_t END_OFFSET = REASON_OFFSET + 1;
-
-            if (dump.size() < REASON_OFFSET)
+            if (dump.size() < VERSION_OFFSET + 1)
                 return;
             const uint8_t *d = reinterpret_cast<const uint8_t *>(dump.data());
 
@@ -206,18 +210,56 @@ AOP::ErrorCode Puncher::DoReadOut()
                 return;
             stats.version = d[VERSION_OFFSET];
 
-            for (int i = 0; i < static_cast<int>(OperationMode::Count); ++i) {
-                auto off = TIME_OFFSET + 4 * i;
-                stats.timeStats[i] = d[off];
-                stats.timeStats[i] |= (uint32_t)d[off + 1] << 8;
-                stats.timeStats[i] |= (uint32_t)d[off + 2] << 16;
-                stats.timeStats[i] |= (uint32_t)d[off + 3] << 24;
-            }
+            auto readTimes = [&](size_t offset) {
+                for (size_t i = 0; i < COUNT; ++i) {
+                    auto off = offset + 4 * i;
+                    stats.timeStats[i] = d[off];
+                    stats.timeStats[i] |= (uint32_t)d[off + 1] << 8;
+                    stats.timeStats[i] |= (uint32_t)d[off + 2] << 16;
+                    stats.timeStats[i] |= (uint32_t)d[off + 3] << 24;
+                }
+            };
 
-            stats.bootCount = d[BOOT_OFFSET] | ((uint16_t)d[BOOT_OFFSET + 1] << 8);
-            stats.lastResetReason.resize(d[REASON_OFFSET]);
-            for (int i = 0; i < d[REASON_OFFSET]; ++i) {
-                stats.lastResetReason[i] = d[REASON_OFFSET + 1 + i];
+            if (stats.version == 0) {
+                // Original fixed layout (ESP32 stations):
+                // size(2) version(1) bootCount(2) resetReason(1, esp_reset_reason_t) timeStats(4 * COUNT)
+                constexpr const size_t BOOT_OFFSET = VERSION_OFFSET + 1;
+                constexpr const size_t REASON_OFFSET = BOOT_OFFSET + 2;
+                constexpr const size_t TIME_OFFSET = REASON_OFFSET + 1;
+                if (dump.size() < TIME_OFFSET + 4 * COUNT)
+                    return;
+                stats.bootCount = d[BOOT_OFFSET] | ((uint16_t)d[BOOT_OFFSET + 1] << 8);
+                static const char *const REASONS[] = {
+                    "UNKNOWN", "POWERON", "EXT", "SW", "PANIC", "INT_WDT", "TASK_WDT",
+                    "WDT", "DEEPSLEEP", "BROWNOUT", "SDIO",
+                };
+                uint8_t reason = d[REASON_OFFSET];
+                stats.lastResetReason = reason < std::size(REASONS)
+                    ? REASONS[reason] : "UNKNOWN(" + std::to_string(reason) + ")";
+                readTimes(TIME_OFFSET);
+                stats.currents = "20,10,100,100,0.05";
+                stats.platform = "esp";
+            } else {
+                // Version 1: size(2) version(1) timeStats(4 * COUNT) currents(1 len + CSV)
+                //            platform(1 len + string) bootCount(2) resetReason(1 len + string)
+                constexpr const size_t TIME_OFFSET = VERSION_OFFSET + 1;
+                constexpr const size_t CURRENT_OFFSET = TIME_OFFSET + 4 * COUNT;
+                if (dump.size() < CURRENT_OFFSET + 1)
+                    return;
+                size_t len = d[CURRENT_OFFSET];
+                const size_t PLATFORM_OFFSET = CURRENT_OFFSET + 1 + len;
+                if (dump.size() < PLATFORM_OFFSET + 1)
+                    return;
+                size_t platformLen = d[PLATFORM_OFFSET];
+                const size_t BOOT_OFFSET = PLATFORM_OFFSET + 1 + platformLen;
+                const size_t REASON_OFFSET = BOOT_OFFSET + 2;
+                if (dump.size() < REASON_OFFSET + 1 || dump.size() < REASON_OFFSET + 1 + d[REASON_OFFSET])
+                    return;
+                readTimes(TIME_OFFSET);
+                stats.currents.assign(dump, CURRENT_OFFSET + 1, len);
+                stats.platform.assign(dump, PLATFORM_OFFSET + 1, platformLen);
+                stats.bootCount = d[BOOT_OFFSET] | ((uint16_t)d[BOOT_OFFSET + 1] << 8);
+                stats.lastResetReason.assign(dump, REASON_OFFSET + 1, d[REASON_OFFSET]);
             }
 
             stats.Print(outMux);

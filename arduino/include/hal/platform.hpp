@@ -22,6 +22,12 @@ public:
         std::string lastResetReason;
     };
 
+    // Short platform identifier: esp, nrf, native
+    static const char *GetName();
+
+    // Typical current draw (mA) per OperationMode (Active, Eco, BLE, WiFi, Sleep) as CSV.
+    static const char *GetModeCurrents();
+
     static bool HasBootLog();
     static BootLog GetBootLog();
 };

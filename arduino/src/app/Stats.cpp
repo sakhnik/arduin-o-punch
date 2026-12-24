@@ -1,9 +1,12 @@
 #include "Stats.hpp"
 #include "OutMux.hpp"
 #include <cstdio>
+#include <cstdlib>
 
 void Stats::Print(OutMux &outMux)
 {
+    outMux.Print("platform=");
+    outMux.Println(platform.c_str());
     outMux.Print("bootCount=");
     outMux.Println(bootCount);
     outMux.Print("lastReset=");
@@ -19,16 +22,18 @@ void Stats::DumpTimeStats(OutMux &outMux)
     };
 
     using Mode = OperationMode;
-    auto getCurrent = [](Mode m) -> float {
-        switch (m) {
-        case Mode::Active: return 20.f;
-        case Mode::Eco: return 10.f;
-        case Mode::BLE: return 100.f;
-        case Mode::WiFi: return 100.f;
-        case Mode::Sleep: return 0.05f;
-        default: return 0.f;
+    float curs[static_cast<size_t>(Mode::Count)] = {};
+    {
+        const char *p = currents.c_str();
+        for (auto &c : curs) {
+            char *end;
+            c = strtof(p, &end);
+            if (end == p)
+                break;
+            p = *end == ',' ? end + 1 : end;
         }
-    };
+    }
+    auto cur = [&](Mode m) { return curs[static_cast<size_t>(m)]; };
 
     uint32_t totalTime = 0;
     float totalEnergy = 0;
@@ -38,24 +43,29 @@ void Stats::DumpTimeStats(OutMux &outMux)
         auto mah = toMAH(time, current);
         totalEnergy += mah;
         char line[64];
-        sprintf(line, "%8d (%4d:%02d:%02d) %6.1f mAh", time, time / (60 * 60), (time / 60) % 60, time % 60, mah);
+        snprintf(line, sizeof(line), "%8lu (%4lu:%02lu:%02lu) %6.1f mAh",
+                 static_cast<unsigned long>(time),
+                 static_cast<unsigned long>(time / (60 * 60)),
+                 static_cast<unsigned long>((time / 60) % 60),
+                 static_cast<unsigned long>(time % 60),
+                 mah);
         outMux.Print(line);
     };
 
     outMux.Print("Active: ");
-    printLine(timeStats[static_cast<size_t>(Mode::Active)], 20.f);
+    printLine(timeStats[static_cast<size_t>(Mode::Active)], cur(Mode::Active));
     outMux.Println();
     outMux.Print("Eco:    ");
-    printLine(timeStats[static_cast<size_t>(Mode::Eco)], 10.f);
+    printLine(timeStats[static_cast<size_t>(Mode::Eco)], cur(Mode::Eco));
     outMux.Println();
     outMux.Print("BLE:    ");
-    printLine(timeStats[static_cast<size_t>(Mode::BLE)], 100.f);
+    printLine(timeStats[static_cast<size_t>(Mode::BLE)], cur(Mode::BLE));
     outMux.Println();
     outMux.Print("WiFi:   ");
-    printLine(timeStats[static_cast<size_t>(Mode::WiFi)], 100.f);
+    printLine(timeStats[static_cast<size_t>(Mode::WiFi)], cur(Mode::WiFi));
     outMux.Println();
     outMux.Print("Sleep:  ");
-    printLine(timeStats[static_cast<size_t>(Mode::Sleep)], 0.05f);
+    printLine(timeStats[static_cast<size_t>(Mode::Sleep)], cur(Mode::Sleep));
     outMux.Println();
     auto avgCur = totalEnergy * (60 * 60) / totalTime;
     outMux.Print("Total:  ");

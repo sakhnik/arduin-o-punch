@@ -7,10 +7,16 @@ data class DebugInfo(
     val version: Int,
     val bootCount: Int,
     val lastResetReason: String,
-    val timeStats: IntArray
+    val timeStats: IntArray,
+    // Typical current (mA) per mode, as reported by the station
+    val currents: DoubleArray,
+    // Short platform identifier: esp, nrf, native
+    val platform: String
 ) {
 
     companion object {
+        private val LEGACY_CURRENTS = doubleArrayOf(20.0, 10.0, 100.0, 100.0, 0.05)
+
         fun parse(data: ByteArray): DebugInfo {
             val buffer = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
 
@@ -25,15 +31,46 @@ data class DebugInfo(
 
             val version = buffer.get().toInt() and 0xFF
 
-            // Time stats
             val count = 5
-            require(buffer.position() + count * 4 + 5 <= size) {
-                "DebugInfo is truncated"
+
+            if (version == 0) {
+                // Original fixed layout (ESP32 stations):
+                // size(2) version(1) bootCount(2) resetReason(1, esp_reset_reason_t) timeStats(4 * count)
+                require(buffer.position() + 3 + count * 4 <= size) {
+                    "DebugInfo is truncated"
+                }
+                val bootCount = buffer.short.toInt() and 0xFFFF
+                val reason = buffer.get().toInt() and 0xFF
+                val timeStats = IntArray(count) { buffer.int }
+                return DebugInfo(version, bootCount, resetReasonText(reason), timeStats, LEGACY_CURRENTS.copyOf(), "esp")
             }
 
+            // Version 1: size(2) version(1) timeStats(4 * count) currents(1 len + CSV)
+            //            platform(1 len + string) bootCount(2) resetReason(1 len + string)
+            require(buffer.position() + count * 4 + 1 <= size) {
+                "DebugInfo is truncated"
+            }
             val timeStats = IntArray(count) { buffer.int }
 
-            // Boot log
+            val currentsLength = buffer.get().toInt() and 0xFF
+            require(buffer.position() + currentsLength + 3 <= size) {
+                "Invalid currents length"
+            }
+            val currentsBytes = ByteArray(currentsLength)
+            buffer.get(currentsBytes)
+            val values = currentsBytes.toString(Charsets.UTF_8).split(',')
+                .map { it.trim().toDoubleOrNull() ?: 0.0 }
+            val currents = DoubleArray(count) { values.getOrElse(it) { 0.0 } }
+
+            require(buffer.position() + 1 <= size) { "DebugInfo is truncated" }
+            val platformLength = buffer.get().toInt() and 0xFF
+            require(buffer.position() + platformLength + 3 <= size) {
+                "Invalid platform length"
+            }
+            val platformBytes = ByteArray(platformLength)
+            buffer.get(platformBytes)
+            val platform = platformBytes.toString(Charsets.UTF_8)
+
             val bootCount = buffer.short.toInt() and 0xFFFF
 
             val reasonLength = buffer.get().toInt() and 0xFF
@@ -46,23 +83,30 @@ data class DebugInfo(
 
             val lastResetReason = reasonBytes.toString(Charsets.UTF_8)
 
-            return DebugInfo(version, bootCount, lastResetReason, timeStats)
+            return DebugInfo(version, bootCount, lastResetReason, timeStats, currents, platform)
         }
     }
+}
+
+private fun resetReasonText(r: Int): String = when (r) {
+    0 -> "UNKNOWN"      // ESP_RST_UNKNOWN
+    1 -> "POWERON"      // ESP_RST_POWERON
+    2 -> "EXT"          // ESP_RST_EXT
+    3 -> "SW"           // ESP_RST_SW
+    4 -> "PANIC"        // ESP_RST_PANIC
+    5 -> "INT_WDT"      // ESP_RST_INT_WDT
+    6 -> "TASK_WDT"     // ESP_RST_TASK_WDT
+    7 -> "WDT"          // ESP_RST_WDT
+    8 -> "DEEPSLEEP"    // ESP_RST_DEEPSLEEP
+    9 -> "BROWNOUT"     // ESP_RST_BROWNOUT
+    10 -> "SDIO"        // ESP_RST_SDIO
+    else -> "UNKNOWN($r)"
 }
 
 object DebugStatsFormatter {
 
     enum class Mode {
         Active, Eco, BLE, WiFi, Sleep
-    }
-
-    private fun current(mode: Mode): Double = when (mode) {
-        Mode.Active -> 20.0
-        Mode.Eco -> 10.0
-        Mode.BLE -> 100.0
-        Mode.WiFi -> 100.0
-        Mode.Sleep -> 0.05
     }
 
     private fun toMah(seconds: Int, current: Double): Double {
@@ -77,6 +121,7 @@ object DebugStatsFormatter {
         // HEADER
         // -------------------------
         lines += "Version: ${info.version}"
+        lines += "Platform: ${info.platform}"
         lines += "Boot count: ${info.bootCount}"
         lines += "Reset reason: ${info.lastResetReason}"
         lines += ""
@@ -90,7 +135,7 @@ object DebugStatsFormatter {
         var totalEnergy = 0.0
 
         fun line(label: String, mode: Mode, time: Int): String {
-            val cur = current(mode)
+            val cur = info.currents[mode.ordinal]
             totalTime += time
             val mah = toMah(time, cur)
             totalEnergy += mah

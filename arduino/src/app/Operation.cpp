@@ -289,5 +289,7 @@ Stats Operation::GetStats()
         stats.timeStats[static_cast<size_t>(mode)] += now - prevTransitionTime;
     }
 
+    stats.platform = HAL::Platform::GetName();
+    stats.currents = HAL::Platform::GetModeCurrents();
     return stats;
 }
