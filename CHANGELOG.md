@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deep sleep after inactivity period, wake up on shake
 - ArduinoOTA
 - Debug card to retrieve diagnostic information
+- Debug card reports the platform (esp, nrf, native) and per-mode currents, so the app and shell compute energy stats from the station's own values
 - UART for programming, configuration and debugging instead of USB CDC
 - Card readout, formatting via shell
 - Cyclic card formatting, reading previous run punches
@@ -20,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Station configuration in the android App via BLE
 - BLE OTA update
 - Self-test during startup
+- Support for nRF52840 (Pro Micro) boards, with deep sleep
 
 ### Changed
 
