@@ -544,7 +544,7 @@
     "last_paths": {
       "idf": "",
       "netlist": "./",
-      "plot": "",
+      "plot": "/home/sakhnik/work/orienteering/arduin-o-punch/arduino/pcb/out/0_7/",
       "specctra_dsn": "",
       "step": "",
       "vrml": ""
