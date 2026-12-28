@@ -216,6 +216,11 @@ void Operation::TransitionToActive()
     prevCardTimeMs = HAL::Millis();
 }
 
+void Operation::TransitionToBle()
+{
+    TransitionTo(Mode::BLE, /*silent=*/true);
+}
+
 void Operation::TransitionToNext()
 {
     TransitionTo(GetNextMode());

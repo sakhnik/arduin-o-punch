@@ -21,6 +21,7 @@ public:
     void Loop();
 
     void TransitionToActive();
+    void TransitionToBle();
     void TransitionToNext();
     bool CheckSnooze();
 

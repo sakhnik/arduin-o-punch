@@ -39,13 +39,6 @@ void setup()
 
     settings.SetupLate();
 
-    bool initialization_ok = true;
-
-    if (settings.IsKeyDefault()) {
-        buzzer.SignalDefaultKey();
-        initialization_ok = false;
-    }
-
     shell.Setup();
     shell.SetOperation(&operation);
 
@@ -57,7 +50,10 @@ void setup()
 
     operation.SetupLate();
 
-    if (initialization_ok) {
+    if (settings.IsKeyDefault()) {
+        buzzer.SignalDefaultKey();
+        operation.TransitionToBle();
+    } else {
         if (HAL::Platform::WasResetWakeup()) {
             buzzer.SignalE();
         } else {

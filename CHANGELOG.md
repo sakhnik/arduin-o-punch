@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Punch record will keep the time of the individual punches
 - WiFi capability is optional during build time
 - OK (punch mode) just `dit` (E)
+- When boot with the default key, activate BLE immediately
 
 ### Removed
 
