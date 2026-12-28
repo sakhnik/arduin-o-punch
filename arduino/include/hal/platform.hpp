@@ -28,6 +28,9 @@ public:
     // Typical current draw (mA) per OperationMode (Active, Eco, BLE, WiFi, Sleep) as CSV.
     static const char *GetModeCurrents();
 
+    // Battery voltage in millivolts, or -1 if the platform can't measure it
+    static int GetBatteryMillivolts();
+
     static bool HasBootLog();
     static BootLog GetBootLog();
 };

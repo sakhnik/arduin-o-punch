@@ -11,7 +11,9 @@ data class DebugInfo(
     // Typical current (mA) per mode, as reported by the station
     val currents: DoubleArray,
     // Short platform identifier: esp, nrf, native
-    val platform: String
+    val platform: String,
+    // Battery voltage in mV, null if the station can't measure it
+    val batteryMv: Int? = null
 ) {
 
     companion object {
@@ -83,7 +85,14 @@ data class DebugInfo(
 
             val lastResetReason = reasonBytes.toString(Charsets.UTF_8)
 
-            return DebugInfo(version, bootCount, lastResetReason, timeStats, currents, platform)
+            // Optional trailing field: batteryMv(2, 0xFFFF = unknown)
+            var batteryMv: Int? = null
+            if (buffer.position() + 2 <= size) {
+                val mv = buffer.short.toInt() and 0xFFFF
+                if (mv != 0xFFFF) batteryMv = mv
+            }
+
+            return DebugInfo(version, bootCount, lastResetReason, timeStats, currents, platform, batteryMv)
         }
     }
 }
@@ -124,6 +133,7 @@ object DebugStatsFormatter {
         lines += "Platform: ${info.platform}"
         lines += "Boot count: ${info.bootCount}"
         lines += "Reset reason: ${info.lastResetReason}"
+        info.batteryMv?.let { lines += "Battery: %.2f V".format(it / 1000.0) }
         lines += ""
 
         // -------------------------

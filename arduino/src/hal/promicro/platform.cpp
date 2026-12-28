@@ -147,6 +147,51 @@ const char *Platform::GetModeCurrents()
     return "5,3,8,0,0.01";
 }
 
+int Platform::GetBatteryMillivolts()
+{
+    // Sample VDDH/5 with the SAADC (internal 0.6V reference, gain 1/4 => 2.4V full scale, 12 bit).
+    // nice!nano keeps the battery on VDDH, so VDDH is the battery voltage.
+    // The SoftDevice doesn't use the SAADC, so it is safe to drive it directly.
+    volatile int16_t raw = 0;
+    NRF_SAADC->ENABLE = SAADC_ENABLE_ENABLE_Enabled;
+    NRF_SAADC->RESOLUTION = SAADC_RESOLUTION_VAL_12bit;
+    NRF_SAADC->CH[0].CONFIG =
+        (SAADC_CH_CONFIG_GAIN_Gain1_4 << SAADC_CH_CONFIG_GAIN_Pos) |
+        (SAADC_CH_CONFIG_MODE_SE << SAADC_CH_CONFIG_MODE_Pos) |
+        (SAADC_CH_CONFIG_REFSEL_Internal << SAADC_CH_CONFIG_REFSEL_Pos);
+    NRF_SAADC->CH[0].PSELP = SAADC_CH_PSELP_PSELP_VDDHDIV5;
+    NRF_SAADC->CH[0].PSELN = SAADC_CH_PSELN_PSELN_NC;
+
+    NRF_SAADC->RESULT.PTR = reinterpret_cast<uint32_t>(&raw);
+    NRF_SAADC->RESULT.MAXCNT = 1;
+    NRF_SAADC->EVENTS_STARTED = 0;
+    NRF_SAADC->EVENTS_END = 0;
+    NRF_SAADC->EVENTS_STOPPED = 0;
+
+    // Bounded waits so a misbehaving peripheral can't hang the station
+    auto wait = [](volatile uint32_t &ev) {
+        for (uint32_t i = 0; i < 1000000 && !ev; ++i) {}
+        bool ok = ev;
+        ev = 0;
+        return ok;
+    };
+
+    int result = -1;
+    NRF_SAADC->TASKS_START = 1;
+    if (wait(NRF_SAADC->EVENTS_STARTED)) {
+        NRF_SAADC->TASKS_SAMPLE = 1;
+        if (wait(NRF_SAADC->EVENTS_END)) {
+            int32_t v = raw < 0 ? 0 : raw;
+            // mV = raw * 2400 / 4095 * 5
+            result = static_cast<int>(v * 2400L * 5 / 4095);
+        }
+    }
+    NRF_SAADC->TASKS_STOP = 1;
+    wait(NRF_SAADC->EVENTS_STOPPED);
+    NRF_SAADC->ENABLE = SAADC_ENABLE_ENABLE_Disabled;
+    return result;
+}
+
 bool Platform::HasBootLog()
 {
     return BOOT.reliable;
