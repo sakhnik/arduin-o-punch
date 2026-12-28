@@ -27,9 +27,12 @@ inline bool SdEnabled()
     return en;
 }
 
-// GPREGRET2 layout: bit7 = "going to deep sleep" flag, bit6 = valid, bits5..0 = boot count
+// GPREGRET2 is only used across a deliberate deep sleep (System OFF):
+//   bit7 = "going to deep sleep", bits5..0 = boot count.
+// It is cleared on every boot and is zero while the app runs, because the bootloader
+// may interpret other values in this register (a stale value kept the OTA bootloader
+// in DFU mode after a successful update).
 constexpr uint8_t FLAG_SLEEP = 0x80;
-constexpr uint8_t FLAG_VALID = 0x40;
 constexpr uint8_t COUNT_MASK = 0x3F;
 
 inline uint8_t GpregGet() { return NRF_POWER->GPREGRET2; }
@@ -52,13 +55,13 @@ struct BootInfo
         resetReas = NRF_POWER->RESETREAS;
         uint8_t g = GpregGet();
 
-        reliable = (g & FLAG_VALID) != 0;
-        wokeFromSleep = reliable && (g & FLAG_SLEEP);
+        wokeFromSleep = (g & FLAG_SLEEP) != 0;
+        reliable = wokeFromSleep;   // the count is only known across a deep sleep
 
-        uint8_t count = reliable ? (g & COUNT_MASK) : 0;
+        uint8_t count = wokeFromSleep ? (g & COUNT_MASK) : 0;
         bootCount = count + 1;
 
-        GpregSet(FLAG_VALID | (bootCount & COUNT_MASK));   // clears the sleep flag too
+        NRF_POWER->GPREGRET2 = 0;   // SoftDevice is not enabled yet
     }
 
     uint32_t resetReas;
@@ -112,7 +115,7 @@ void Platform::DeepSleep()
     pinMode(WAKEUP_PIN, INPUT_PULLUP_SENSE);
 
     // Remember that this was a deliberate deep sleep
-    GpregSet(GpregGet() | FLAG_SLEEP);
+    GpregSet(FLAG_SLEEP | (BOOT.bootCount & COUNT_MASK));
 
     delay(100);
 
