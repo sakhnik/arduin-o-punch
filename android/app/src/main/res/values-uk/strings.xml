@@ -57,6 +57,13 @@
     <string name="dt_ms">Δ %1$d мс</string>
     <string name="measure">Виміряти</string>
     <string name="synchronize">Синхронізувати</string>
+    <string name="stats">Статистика</string>
+    <string name="stats_reset">Скинути статистику</string>
+    <string name="help">Довідка</string>
+    <string name="info">Інформація</string>
+    <string name="stats_reset_confirm">Скинути статистику споживання енергії? Це неможливо скасувати.</string>
+    <string name="cancel">Скасувати</string>
+    <string name="commands">Команди</string>
     <string name="set_current_key">Задати ключ</string>
     <string name="disconnect">Відчепитися</string>
     <string name="runs_to_read">Скільки забігів прочитати:</string>
