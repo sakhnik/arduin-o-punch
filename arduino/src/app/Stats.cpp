@@ -12,6 +12,13 @@ void Stats::Print(OutMux &outMux)
     outMux.Print("lastReset=");
     outMux.Println(lastResetReason.c_str());
 
+    if (batteryMv >= 0) {
+        outMux.Print("battery=");
+        char buf[16];
+        snprintf(buf, sizeof(buf), "%d.%02d V", batteryMv / 1000, (batteryMv % 1000) / 10);
+        outMux.Println(buf);
+    }
+
     DumpTimeStats(outMux);
 }
 

@@ -139,6 +139,10 @@ AOP::ErrorCode Puncher::DoPunch()
             for (char ch : stats.lastResetReason) {
                 buf.push_back(ch);
             }
+            // battery voltage (mV), 0xffff if unknown
+            uint16_t mv = stats.batteryMv < 0 ? 0xffff : static_cast<uint16_t>(stats.batteryMv);
+            buf.push_back(mv & 0xff);
+            buf.push_back((mv >> 8) & 0xff);
 
             // Fill in the actual size
             buf[0] = buf.size() & 0xff;
@@ -242,6 +246,7 @@ AOP::ErrorCode Puncher::DoReadOut()
             } else {
                 // Version 1: size(2) version(1) timeStats(4 * COUNT) currents(1 len + CSV)
                 //            platform(1 len + string) bootCount(2) resetReason(1 len + string)
+                //            [batteryMv(2, 0xffff = unknown)], optional trailing field
                 constexpr const size_t TIME_OFFSET = VERSION_OFFSET + 1;
                 constexpr const size_t CURRENT_OFFSET = TIME_OFFSET + 4 * COUNT;
                 if (dump.size() < CURRENT_OFFSET + 1)
@@ -260,6 +265,11 @@ AOP::ErrorCode Puncher::DoReadOut()
                 stats.platform.assign(dump, PLATFORM_OFFSET + 1, platformLen);
                 stats.bootCount = d[BOOT_OFFSET] | ((uint16_t)d[BOOT_OFFSET + 1] << 8);
                 stats.lastResetReason.assign(dump, REASON_OFFSET + 1, d[REASON_OFFSET]);
+                const size_t BATTERY_OFFSET = REASON_OFFSET + 1 + d[REASON_OFFSET];
+                if (dump.size() >= BATTERY_OFFSET + 2) {
+                    uint16_t mv = d[BATTERY_OFFSET] | ((uint16_t)d[BATTERY_OFFSET + 1] << 8);
+                    stats.batteryMv = mv == 0xffff ? -1 : mv;
+                }
             }
 
             stats.Print(outMux);

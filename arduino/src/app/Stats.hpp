@@ -18,6 +18,8 @@ public:
     std::string platform;
     // Typical current (mA) per mode as CSV, as reported by the platform that produced the stats
     std::string currents;
+    // Battery voltage in mV, -1 if unknown
+    int batteryMv = -1;
 
     void Print(OutMux &);
 

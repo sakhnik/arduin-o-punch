@@ -119,6 +119,11 @@ const char *Platform::GetModeCurrents()
     return "20,10,100,100,0.05";
 }
 
+int Platform::GetBatteryMillivolts()
+{
+    return -1;
+}
+
 bool Platform::HasBootLog()
 {
     return RTC_LOG.IsReliable();
