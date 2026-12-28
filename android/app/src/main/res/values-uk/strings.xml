@@ -57,6 +57,7 @@
     <string name="dt_ms">Δ %1$d мс</string>
     <string name="measure">Виміряти</string>
     <string name="synchronize">Синхронізувати</string>
+    <string name="set_current_key">Задати ключ</string>
     <string name="disconnect">Відчепитися</string>
     <string name="runs_to_read">Скільки забігів прочитати:</string>
     <string name="run">Забіг</string>

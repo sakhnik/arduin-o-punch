@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.sakhnik.arduinopunch.R
 
 @Composable
-fun ShellScreen(viewModel: StationViewModel) {
+fun ShellScreen(viewModel: StationViewModel, keyHex: String) {
     var command by rememberSaveable { mutableStateOf("") }
 
     Column(
@@ -127,6 +127,14 @@ fun ShellScreen(viewModel: StationViewModel) {
             ) {
                 Text(stringResource(R.string.synchronize))
             }
+        }
+
+        Button(
+            onClick = { viewModel.setKey(keyHex) },
+            enabled = keyHex.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(stringResource(R.string.set_current_key))
         }
 
         OutlinedButton(

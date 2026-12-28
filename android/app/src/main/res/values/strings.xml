@@ -59,6 +59,7 @@
     <string name="dt_ms">Δ %1$d ms</string>
     <string name="measure">Measure</string>
     <string name="synchronize">Synchronize</string>
+    <string name="set_current_key">Set key</string>
     <string name="disconnect">Disconnect</string>
     <string name="runs_to_read">Runs to read:</string>
     <string name="run">Run</string>
