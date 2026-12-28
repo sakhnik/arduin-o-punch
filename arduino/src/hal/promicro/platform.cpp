@@ -144,7 +144,7 @@ const char *Platform::GetName()
 const char *Platform::GetModeCurrents()
 {
     // Order: Active, Eco, BLE, WiFi, Sleep
-    return "5,3,8,0,0.01";
+    return "20,10,20,0,0.002";
 }
 
 int Platform::GetBatteryMillivolts()
