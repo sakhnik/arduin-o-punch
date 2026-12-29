@@ -1,5 +1,8 @@
 package com.sakhnik.arduinopunch.station
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -36,16 +40,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.sakhnik.arduinopunch.R
+
+// Bundled, because the system "monospace" family is not reliably monospaced on every device
+private val ShellFont = FontFamily(Font(R.font.dejavu_sans_mono))
 
 @Composable
 fun ShellScreen(viewModel: StationViewModel, keyHex: String) {
     var command by rememberSaveable { mutableStateOf("") }
     var paletteOpen by remember { mutableStateOf(false) }
     var confirmStatsReset by remember { mutableStateOf(false) }
+    var fontSize by rememberSaveable { mutableStateOf(11f) }
 
     if (confirmStatsReset) {
         AlertDialog(
@@ -82,17 +95,41 @@ fun ShellScreen(viewModel: StationViewModel, keyHex: String) {
 
         Spacer(Modifier.height(8.dp))
 
-        LazyColumn(
+        // Pinch to zoom; only intercepts gestures with two or more fingers so scrolling
+        // and text selection keep working.
+        SelectionContainer(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxWidth(),
-            reverseLayout = true
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.changes.count { it.pressed } >= 2) {
+                                val zoom = event.calculateZoom()
+                                if (zoom != 1f) {
+                                    fontSize = (fontSize * zoom).coerceIn(6f, 32f)
+                                }
+                                event.changes.forEach { it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
+                    }
+                }
         ) {
-            items(viewModel.lines.reversed()) { line ->
-                Text(
-                    line,
-                    modifier = Modifier.padding(vertical = 2.dp)
-                )
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                reverseLayout = true
+            ) {
+                items(viewModel.lines.reversed()) { line ->
+                    Text(
+                        line,
+                        fontFamily = ShellFont,
+                        fontSize = fontSize.sp,
+                        lineHeight = (fontSize * 1.3f).sp,
+                        modifier = Modifier.padding(vertical = 1.dp)
+                    )
+                }
             }
         }
 
