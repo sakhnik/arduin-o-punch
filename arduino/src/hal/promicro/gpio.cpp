@@ -4,6 +4,8 @@
 
 namespace HAL {
 
+static constexpr bool BUZZER_IS_ACTIVE = true;
+
 // Passive buzzer: driven with a square wave near its resonant frequency.
 static constexpr unsigned BUZZER_FREQ_HZ = 2700;
 
@@ -17,11 +19,15 @@ void Gpio::Setup()
 void Gpio::BuzzerOn(bool value)
 {
     digitalWrite(LED_PIN, value ? HIGH : LOW);
-    if (value) {
-        tone(BUZZER_PIN, BUZZER_FREQ_HZ);
+    if (BUZZER_IS_ACTIVE) {
+        digitalWrite(BUZZER_PIN, value ? HIGH : LOW);
     } else {
-        noTone(BUZZER_PIN);
-        digitalWrite(BUZZER_PIN, LOW); // keep the passive buzzer unpowered
+        if (value) {
+            tone(BUZZER_PIN, BUZZER_FREQ_HZ);
+        } else {
+            noTone(BUZZER_PIN);
+            digitalWrite(BUZZER_PIN, LOW); // keep the passive buzzer unpowered
+        }
     }
 }
 

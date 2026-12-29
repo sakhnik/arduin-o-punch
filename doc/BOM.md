@@ -7,8 +7,8 @@
 | RC522          | 44.50 ₴    |12| MFRC 522          | 1 set       | https://www.aliexpress.com/item/1005009711061192.html         |
 | DS3231SN       | 73.00 ₴    |12|                   |             | https://www.aliexpress.com/item/1005004427508473.html         |
 | Vibr sensor    | 4.00 ₴     |12| SW-18015P         |             | https://www.aliexpress.com/item/32952461413.html              |
-| Buzzer         | 12.25 ₴    |1 |                   |             | https://www.aliexpress.com/item/1005004478902150.html         |
-| Buzzer Piezo   | 20.00 ₴    | 2|                   |             | https://imrad.com.ua/ua/pkm13epyh4000-a0-6                    |
+| Buzzer         | 12.25 ₴    |12|                   |             | https://www.aliexpress.com/item/1005004478902150.html         |
+| Buzzer Piezo   | 20.00 ₴    |  |                   |             | https://imrad.com.ua/ua/pkm13epyh4000-a0-6                    |
 | Light guide    | 4.95 ₴     |12| FIX-LEM-87        |             | https://imrad.com.ua/ua/fix-lem-87-6                          |
 | Led            | 0.30 ₴     |12|                   |             | https://www.aliexpress.com/item/32985163457.html              |
 | Q1 AO4435      | 4.80 ₴     |1 |                   |             | https://www.aliexpress.com/item/1005009047818364.html         |
@@ -29,4 +29,4 @@
 
 Total:
 1     452.60 ₴
-2     497.70 ₴
+2     489.95 ₴
