@@ -91,7 +91,7 @@ void Network::Setup()
         const std::string type = endpoint.contentType;
         const std::string body = std::string{endpoint.content};
         srv.Get(route, [type, body](const httplib::Request &, httplib::Response &res) {
-            res.set_content(body, type);
+            res.set_content(body, type.c_str());
         });
     }
 
@@ -100,7 +100,7 @@ void Network::Setup()
         const std::string type = endpoint.contentType;
         const std::string body = std::string{reinterpret_cast<const char *>(endpoint.content), static_cast<size_t>(endpoint.contentLength)};
         srv.Get(route, [type, body](const httplib::Request &, httplib::Response &res) {
-            res.set_content(body, type);
+            res.set_content(body, type.c_str());
         });
     }
 
