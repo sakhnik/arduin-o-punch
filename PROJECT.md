@@ -93,7 +93,7 @@ sequenceDiagram
     participant H1 as header1 (block 1)
     P->>H2: write updated header FIRST
     P->>H1: write updated header SECOND
-    Note over P,H1: _RecoverHeader(): header1 wins if valid,<br/>else header2 (UNCONFIRMED state),<br/>missing copy is rewritten; both invalid → DATA_CORRUPTED
+    Note over P,H1: _RecoverHeader(): header1 wins if valid,<br/>else header2 (UNCONFIRMED state),<br/>missing copy is rewritten,<br/>both invalid → DATA_CORRUPTED
 ```
 
 This ordering makes interrupted writes recoverable on cheap cards that occasionally fail a block write. Formatting ([arduino/lib/aop/aop/PunchCard.cpp](arduino/lib/aop/aop/PunchCard.cpp), `Format()` / `_PickKeysToSectors()`) scans sectors trying the previous sector's key, default key, current key, then `known-keys` from [arduino/src/app/Settings.cpp](arduino/src/app/Settings.cpp), and advances the WAL start sector cyclically so punches from the previous run survive reformatting. `ReadOut(count, ...)` walks successive runs, using a 64-bit `MarkedBlocksT` bitset to stop at overwritten blocks.
