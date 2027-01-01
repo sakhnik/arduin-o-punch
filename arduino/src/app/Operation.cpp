@@ -76,9 +76,14 @@ void Operation::EnsureSmallAwake(bool force)
 {
     constexpr uint32_t SMALL_AWAKE_MS = 10'000;
 
-    auto now = HAL::Millis();
-    if (force || now - prevCardTimeMs < SMALL_AWAKE_MS) {
-        prevCardTimeMs = HAL::Millis() + SMALL_AWAKE_MS - settings.GetEcoMs();
+    const auto now = HAL::Millis();
+    const auto ecoMs = settings.GetEcoMs();
+    // Eco mode falls asleep when now - prevCardTimeMs >= ecoMs, so the remaining
+    // awake time is ecoMs - (now - prevCardTimeMs). Reset the timer only if less
+    // than SMALL_AWAKE_MS remains, to avoid cutting short a recent punch's window
+    // (in BLE/WiFi prevCardTimeMs can be far in the past while the radio is active).
+    if (force || now - prevCardTimeMs + SMALL_AWAKE_MS >= ecoMs) {
+        prevCardTimeMs = now + SMALL_AWAKE_MS - ecoMs;
     }
 }
 

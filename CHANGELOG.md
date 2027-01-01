@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Self-test during startup
 - Support for nRF52840 (Pro Micro) boards, with deep sleep
 
+### Fixed
+
+- Immediate deep sleep after punching a service card in BLE/WiFi mode
+
 ### Changed
 
 - License GPL v2
