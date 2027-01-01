@@ -5,7 +5,6 @@
 #include "Bluetooth.hpp"
 #include "Network.hpp"
 #include "ActivityCounter.hpp"
-#include "defs.h"
 #include "hal/gpio.hpp"
 #include "hal/rtc.hpp"
 #include "hal/time.hpp"
@@ -15,11 +14,6 @@
 namespace {
 
 constexpr const int TIME_TO_SLEEP_MS = 500;
-
-constexpr const char *const PREF_STATS = "stats";
-constexpr const char *const PREF_PREV_TRANSITION = "prev-trans";
-constexpr const char *const PREF_PREV_MODE = "prev-mode";
-constexpr const char *const PREF_TIMES = "times";
 
 } //namespace;
 
@@ -35,9 +29,8 @@ Operation::Operation(Buzzer &buzzer, Settings &settings, OutMux &outMux, Bluetoo
 int Operation::Setup()
 {
     HAL::Platform::Setup();
-    HAL::GpioModeOutput(MOSFET_PIN);
     // Power on the RFID reader
-    HAL::GpioWrite(MOSFET_PIN, false);
+    HAL::Gpio::MosfetOn(true);
 
     if (!HAL::RTC::Setup()) {
         OUT.Println("Couldn't find RTC");
@@ -50,13 +43,12 @@ int Operation::Setup()
 
     if (HAL::Platform::HasBootLog()) {
         // Restore the previous mode to preserve the accurate statistics
-        HAL::Prefs prefs(PREF_STATS, true);
-        prevTransitionTime = prefs.GetU32(PREF_PREV_TRANSITION, HAL::RTC::Now().ToUnix());
-        auto prevMode = prefs.GetU8(PREF_PREV_MODE, static_cast<uint8_t>(Mode::Sleep));
+        prevTransitionTime = HAL::Prefs{}.GetPrevTransition(HAL::RTC::Now().ToUnix());
+        auto prevMode = HAL::Prefs{}.GetPrevMode(static_cast<uint8_t>(Mode::Sleep));
         if (prevMode < static_cast<uint8_t>(Mode::Count)) {
             mode = static_cast<Mode>(prevMode);
         }
-        prefs.GetBytes(PREF_TIMES, reinterpret_cast<uint8_t *>(timeStats.data()), sizeof(timeStats));
+        HAL::Prefs{}.GetPrevTimes(reinterpret_cast<uint8_t *>(timeStats.data()), sizeof(timeStats));
     } else {
         prevTransitionTime = HAL::RTC::Now().ToUnix();
     }
@@ -84,9 +76,14 @@ void Operation::EnsureSmallAwake(bool force)
 {
     constexpr uint32_t SMALL_AWAKE_MS = 10'000;
 
-    auto now = HAL::Millis();
-    if (force || now - prevCardTimeMs < SMALL_AWAKE_MS) {
-        prevCardTimeMs = HAL::Millis() + SMALL_AWAKE_MS - settings.GetEcoMs();
+    const auto now = HAL::Millis();
+    const auto ecoMs = settings.GetEcoMs();
+    // Eco mode falls asleep when now - prevCardTimeMs >= ecoMs, so the remaining
+    // awake time is ecoMs - (now - prevCardTimeMs). Reset the timer only if less
+    // than SMALL_AWAKE_MS remains, to avoid cutting short a recent punch's window
+    // (in BLE/WiFi prevCardTimeMs can be far in the past while the radio is active).
+    if (force || now - prevCardTimeMs + SMALL_AWAKE_MS >= ecoMs) {
+        prevCardTimeMs = now + SMALL_AWAKE_MS - ecoMs;
     }
 }
 
@@ -164,9 +161,8 @@ void Operation::TransitionTo(Mode nextMode, bool silent)
         HAL::LockGuard lock{mutex};
         timeStats[static_cast<size_t>(mode)] += now - prevTransitionTime;
         prevTransitionTime = now;
-        HAL::Prefs prefs(PREF_STATS, false);
-        prefs.PutU32(PREF_PREV_TRANSITION, now);
-        prefs.PutU8(PREF_PREV_MODE, static_cast<uint8_t>(nextMode));
+        HAL::Prefs{}.PutPrevTransition(now);
+        HAL::Prefs{}.PutPrevMode(static_cast<uint8_t>(nextMode));
     }
 
     mode = nextMode;
@@ -208,9 +204,8 @@ void Operation::TransitionTo(Mode nextMode, bool silent)
 
 void Operation::EnterSleep()
 {
-    HAL::Prefs prefs(PREF_STATS, false);
-    prefs.PutU32(PREF_PREV_TRANSITION, prevTransitionTime);
-    prefs.PutBytes(PREF_TIMES, reinterpret_cast<const uint8_t *>(timeStats.data()), sizeof(timeStats));
+    HAL::Prefs{}.PutPrevTransition(prevTransitionTime);
+    HAL::Prefs{}.PutPrevTimes(reinterpret_cast<const uint8_t *>(timeStats.data()), sizeof(timeStats));
 
     HAL::Platform::DeepSleep();
 
@@ -224,6 +219,11 @@ void Operation::TransitionToActive()
         TransitionTo(Mode::Active, /*silent=*/true);
     }
     prevCardTimeMs = HAL::Millis();
+}
+
+void Operation::TransitionToBle()
+{
+    TransitionTo(Mode::BLE, /*silent=*/true);
 }
 
 void Operation::TransitionToNext()
@@ -253,7 +253,8 @@ bool Operation::CheckSnooze()
     }
 #endif
 
-    if (mode == Mode::Eco && millisNow - prevCardTimeMs >= settings.GetEcoMs()) {
+    if (mode == Mode::Eco && millisNow - prevCardTimeMs >= settings.GetEcoMs()
+            && !ActivityCounter::Instance().IsBusy()) {
         TransitionTo(Mode::Sleep);
         // Never reached
         return false;
@@ -266,9 +267,9 @@ bool Operation::CheckSnooze()
     }
 
     if (mode == Mode::Eco && !ActivityCounter::Instance().IsBusy()) {
-        HAL::GpioWrite(MOSFET_PIN, true);
+        HAL::Gpio::MosfetOn(false);
         HAL::Platform::LightSleep(TIME_TO_SLEEP_MS);
-        HAL::GpioWrite(MOSFET_PIN, false);
+        HAL::Gpio::MosfetOn(true);
         HAL::Delay(50);
         // Did snooze, need to reset the puncher
         return true;
@@ -298,5 +299,8 @@ Stats Operation::GetStats()
         stats.timeStats[static_cast<size_t>(mode)] += now - prevTransitionTime;
     }
 
+    stats.batteryMv = HAL::Platform::GetBatteryMillivolts();
+    stats.platform = HAL::Platform::GetName();
+    stats.currents = HAL::Platform::GetModeCurrents();
     return stats;
 }

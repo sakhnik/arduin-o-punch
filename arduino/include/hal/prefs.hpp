@@ -1,5 +1,7 @@
 #pragma once
 
+#include "aop/IMifare.hpp"
+#include "aop/PunchCard.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -9,28 +11,48 @@ namespace HAL {
 class Prefs
 {
 public:
-    Prefs(const char *name, bool readOnly);
+    Prefs();
     ~Prefs();
 
     Prefs(const Prefs &) = delete;
     Prefs& operator=(const Prefs &) = delete;
 
-    uint8_t GetU8(const char *key, uint8_t def);
-    uint16_t GetU16(const char *key, uint16_t def);
-    uint32_t GetU32(const char *key, uint32_t def);
-    void GetBytes(const char *key, uint8_t *data, size_t size);
-    size_t GetBytesLength(const char *key);
-    std::string GetString(const char *key);
+    static constexpr const uint8_t ID_DEFAULT = 1;
+    uint8_t GetId();
+    void PutId(uint8_t val);
 
-    void PutU8(const char *key, uint8_t val);
-    void PutU16(const char *key, uint16_t val);
-    void PutU32(const char *key, uint32_t val);
-    void PutBytes(const char *key, const uint8_t *data, size_t size);
-    void PutString(const char *key, const char *val);
+    using KeyT = AOP::IMifare::KeyT;
+    static constexpr const uint8_t KEY_SIZE = AOP::IMifare::KEY_SIZE;
+    static constexpr const KeyT KEY_DEFAULT = AOP::IMifare::KEY_DEFAULT;
+    void GetKey(KeyT &);
+    void PutKey(const KeyT &);
 
-private:
-    const char *name;
-    bool readOnly;
+    using KeysT = AOP::PunchCard::KeysT;
+    void GetKnownKeys(KeysT &);
+    void PutKnownKeys(const KeysT &);
+
+    static constexpr const uint16_t T_ACT_M_DEFAULT = 10;
+    uint16_t GetTActM();
+    void PutTActM(uint16_t val);
+
+    static constexpr const uint16_t T_ECO_M_DEFAULT = 3 * 60;
+    uint16_t GetTEcoM();
+    void PutTEcoM(uint16_t val);
+
+    std::string GetWifiSsid();
+    void PutWifiSsid(const std::string &);
+    std::string GetWifiPass();
+    void PutWifiPass(const std::string &);
+
+    uint32_t GetPrevTransition(uint32_t def);
+    void PutPrevTransition(uint32_t val);
+    uint8_t GetPrevMode(uint8_t def);
+    void PutPrevMode(uint8_t val);
+    void GetPrevTimes(uint8_t *val, size_t size);
+    void PutPrevTimes(const uint8_t *val, size_t size);
+
+    uint32_t GetRtcOffset(uint32_t def);
+    void PutRtcOffset(uint32_t val);
 };
 
 } //namespace HAL;

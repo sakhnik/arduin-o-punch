@@ -45,7 +45,7 @@ fun AppScreen(cardViewModel: CardViewModel) {
             }
 
             composable(RootRoute.STATION) {
-                StationScreen()
+                StationScreen(cardViewModel)
             }
         }
     }

@@ -3,6 +3,7 @@
 cd $(dirname "${BASH_SOURCE[0]}")
 
 em++ \
+    -std=gnu++17 \
     -lembind \
     aop.cpp ../lib/aop/aop/*.cpp \
     -o aop.js \

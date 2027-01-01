@@ -1,5 +1,5 @@
 #include "hal/platform.hpp"
-#include "defs.h"
+#include "pins.h"
 
 #include <SPI.h>
 #include <Wire.h>
@@ -107,6 +107,22 @@ private:
 } RTC_LOG;
 
 } //namespace;
+
+const char *Platform::GetName()
+{
+    return "esp";
+}
+
+const char *Platform::GetModeCurrents()
+{
+    // Order: Active, Eco, BLE, WiFi, Sleep
+    return "20,10,100,100,0.05";
+}
+
+int Platform::GetBatteryMillivolts()
+{
+    return -1;
+}
 
 bool Platform::HasBootLog()
 {

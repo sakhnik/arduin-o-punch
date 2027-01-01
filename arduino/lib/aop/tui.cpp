@@ -7,7 +7,7 @@
 #include <array>
 #include <cstdint>
 #include <ctime>
-#include <format>
+#include <fmt/format.h>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -27,7 +27,7 @@ std::string ToHex(const uint8_t *data, size_t size)
 {
     std::string result;
     for (size_t i = 0; i < size; ++i)
-        result += std::format("{:02X}", unsigned(data[i]));
+        result += fmt::format("{:02X}", unsigned(data[i]));
     return result;
 }
 
@@ -76,7 +76,7 @@ bool ParseUnsigned(const std::string &text, unsigned &value)
 
 std::string TimeString(uint32_t seconds)
 {
-    return std::format("{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60);
+    return fmt::format("{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60);
 }
 
 class VirtualMifare final
@@ -181,36 +181,36 @@ void ShowChanges(const VirtualMifare &mifare)
             continue;
 
         ++changedBlocks;
-        std::cout << std::format("\n[{:02}] ", block);
+        std::cout << fmt::format("\n[{:02}] ", block);
 
         const auto* data = mifare.Block(block);
 
         for (unsigned i = 0; i < BlockSize; ++i) {
             const bool byteChanged = mifare.Changed(block, i);
-            std::cout << std::format("{}{:02X}{} ", byteChanged ? Changed : "", unsigned(data[i]), byteChanged ? Reset : "");
+            std::cout << fmt::format("{}{:02X}{} ", byteChanged ? Changed : "", unsigned(data[i]), byteChanged ? Reset : "");
         }
     }
 
     if (!changedBlocks) {
         std::cout << "\nMemory unchanged.\n";
     } else {
-        std::cout << std::format("\n\n{} byte(s) changed in {} block(s).\n", changedBytes, changedBlocks);
+        std::cout << fmt::format("\n\n{} byte(s) changed in {} block(s).\n", changedBytes, changedBlocks);
     }
 }
 
 void DumpBlock(const VirtualMifare &mifare, unsigned block)
 {
     if (block >= BlockCount) {
-        std::cout << std::format("Invalid block. Range: 0-{}\n", BlockCount - 1);
+        std::cout << fmt::format("Invalid block. Range: 0-{}\n", BlockCount - 1);
         return;
     }
 
     const auto* data = mifare.Block(block);
-    std::cout << std::format("[{:02}] ", block);
+    std::cout << fmt::format("[{:02}] ", block);
 
     for (unsigned i = 0; i < BlockSize; ++i) {
         const bool changed = mifare.Changed(block, i);
-        std::cout << std::format("{}{:02X}{} ", changed ? Changed : "", unsigned(data[i]), changed ? Reset : "");
+        std::cout << fmt::format("{}{:02X}{} ", changed ? Changed : "", unsigned(data[i]), changed ? Reset : "");
     }
 
     std::cout << '\n';
@@ -352,11 +352,11 @@ int main()
             result = card.ReadOut(readOut);
 
             if (result == 0) {
-                std::cout << std::format("Card ID: {}\n#\tStation\t\tTime\n", readOut.cardId);
+                std::cout << fmt::format("Card ID: {}\n#\tStation\t\tTime\n", readOut.cardId);
 
                 for (size_t i = 0; i < readOut.punches.size(); ++i) {
                     const auto& punch = readOut.punches[i];
-                    std::cout << std::format("{}\t{}\t\t{}\n", i + 1, unsigned(punch.GetStation()), TimeString(punch.GetTimestamp()));
+                    std::cout << fmt::format("{}\t{}\t\t{}\n", i + 1, unsigned(punch.GetStation()), TimeString(punch.GetTimestamp()));
                 }
             }
         } else {
@@ -368,7 +368,7 @@ int main()
             continue;
 
         if (result != 0) {
-            std::cout << std::format("Operation failed: error {}\n", unsigned(result));
+            std::cout << fmt::format("Operation failed: error {}\n", unsigned(result));
         } else {
             std::cout << "OK\n";
         }

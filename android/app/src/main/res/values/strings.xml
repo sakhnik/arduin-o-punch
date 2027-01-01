@@ -59,6 +59,14 @@
     <string name="dt_ms">Δ %1$d ms</string>
     <string name="measure">Measure</string>
     <string name="synchronize">Synchronize</string>
+    <string name="stats">Stats</string>
+    <string name="stats_reset">Reset stats</string>
+    <string name="help">Help</string>
+    <string name="info">Info</string>
+    <string name="stats_reset_confirm">Reset the station energy consumption stats? This cannot be undone.</string>
+    <string name="cancel">Cancel</string>
+    <string name="commands">Commands</string>
+    <string name="set_current_key">Set key</string>
     <string name="disconnect">Disconnect</string>
     <string name="runs_to_read">Runs to read:</string>
     <string name="run">Run</string>

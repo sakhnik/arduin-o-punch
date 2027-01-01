@@ -1,21 +1,23 @@
-
 #include "app/Buzzer.hpp"
 #include "app/Settings.hpp"
+#include "app/OutMux.hpp"
 #include "app/Shell.hpp"
 #include "app/Bluetooth.hpp"
 #include "app/Network.hpp"
-#include "app/OutMux.hpp"
 #include "app/Operation.hpp"
 #include "Printer.hpp"
 #include "hal/serial.hpp"
+#include "hal/gpio.hpp"
 #include "hal/time.hpp"
 #include "hal/platform.hpp"
+#ifdef PROMICRO
+# include <Arduino.h>
+#endif
 
 Buzzer buzzer;
 Settings settings{buzzer};
 OutMux outMux;
 Shell shell{outMux, settings, buzzer};
-
 Bluetooth bluetooth{outMux, settings, shell};
 Network network{outMux, settings, shell, buzzer};
 Operation operation{buzzer, settings, outMux, bluetooth, network};
@@ -23,6 +25,7 @@ Operation operation{buzzer, settings, outMux, bluetooth, network};
 void setup()
 {
     HAL::Serial::Setup();
+    HAL::Gpio::Setup();
 
     buzzer.Setup();
     settings.Setup();
@@ -36,16 +39,9 @@ void setup()
 
     settings.SetupLate();
 
-    bool initialization_ok = true;
-
-    if (settings.IsKeyDefault()) {
-        buzzer.SignalDefaultKey();
-        initialization_ok = false;
-    }
-
     shell.Setup();
-
     shell.SetOperation(&operation);
+
     bluetooth.Setup();
 
 #if defined(ENABLE_WIFI) && ENABLE_WIFI
@@ -54,7 +50,10 @@ void setup()
 
     operation.SetupLate();
 
-    if (initialization_ok) {
+    if (settings.IsKeyDefault()) {
+        buzzer.SignalDefaultKey();
+        operation.TransitionToBle();
+    } else {
         if (HAL::Platform::WasResetWakeup()) {
             buzzer.SignalE();
         } else {

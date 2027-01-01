@@ -1,5 +1,6 @@
 #include "hal/serial.hpp"
 #include <HardwareSerial.h>
+#include <Arduino.h>
 
 namespace HAL {
 

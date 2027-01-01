@@ -23,8 +23,14 @@ void Shell::Setup()
 {
     _rxQueue.Setup(128, sizeof(char));
 
-    // run with low priority to avoid deadlock with tinyusb CDC
-    _task.Setup(TaskEntry, this, "shell", 4096, 0);
+    _task.Setup(TaskEntry, this, "shell", 4096,
+#ifndef PROMICRO
+        // run with low priority to avoid deadlock with tinyusb CDC
+        0
+#else
+        1
+#endif
+    );
 
     _outMux.Println();
     _PrintPrompt();
@@ -59,7 +65,7 @@ void Shell::_Task()
         // Compute how long we may block
         uint32_t waitMs = HAL::Queue::WaitForever;
 
-        if (buffer.length()) {
+        if (echo_idx < buffer.length()) {
             int32_t remaining = (int32_t)(echo_timeout - HAL::Millis());
 
             if (remaining <= 0)
@@ -294,13 +300,13 @@ void Shell::_Process(std::string_view buffer)
         _operation->ResetStats();
         auto stats = _operation->GetStats();
         stats.Print(_outMux);
-    } else if (_operation && StartsWith(buffer, "log") || StartsWith(buffer, "stats")) {
+    } else if (_operation && (StartsWith(buffer, "log") || StartsWith(buffer, "stats"))) {
         auto stats = _operation->GetStats();
         stats.Print(_outMux);
     } else {
         if (buffer[0] != '\r' && buffer[0] != '\n') {
             _outMux.Print(F("Unknown command: "));
-            for (int i = 0; i < buffer.length(); ++i) {
+            for (size_t i = 0; i < buffer.length(); ++i) {
                 _outMux.Print(' ');
                 _outMux.Print((int)buffer[i], 16);
             }

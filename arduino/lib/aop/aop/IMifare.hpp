@@ -14,10 +14,10 @@ struct IMifare
 
     static constexpr uint8_t KEY_SIZE = 6;
     using KeyT = std::array<uint8_t, KEY_SIZE>;
-    static const KeyT KEY_DEFAULT;
+    static constexpr const KeyT KEY_DEFAULT = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
     // Default access bits that allow using KeyB for data
     static constexpr uint8_t ACCESS_BITS_SIZE = 3;
-    static const uint8_t ACCESS_BITS[ACCESS_BITS_SIZE];
+    static constexpr const uint8_t ACCESS_BITS[ACCESS_BITS_SIZE] = {0xff, 0x07, 0x80};
 
     virtual ~IMifare() {}
     virtual uint8_t BlockToSector(uint8_t block) const = 0;

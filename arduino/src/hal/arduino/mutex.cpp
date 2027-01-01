@@ -1,7 +1,6 @@
 #include "hal/mutex.hpp"
 
-#include <freertos/FreeRTOS.h>
-#include <freertos/semphr.h>
+#include "freertos.hpp"
 
 namespace HAL {
 

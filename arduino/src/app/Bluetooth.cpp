@@ -1,6 +1,8 @@
 #include "Bluetooth.hpp"
 #if defined(ESP32)
 # include "../esp32/Bluetooth.hpp"
+#elif defined(PROMICRO)
+# include "../promicro/Bluetooth.hpp"
 #elif defined(NATIVE)
 # include "../native/Bluetooth.hpp"
 #else
@@ -11,6 +13,8 @@ namespace {
 
 #if defined(ESP32)
 using ImplT = Esp32::Bluetooth;
+#elif defined(PROMICRO)
+using ImplT = Nrf52::Bluetooth;
 #elif defined(NATIVE)
 using ImplT = Native::Bluetooth;
 #else

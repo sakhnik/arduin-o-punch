@@ -1,5 +1,4 @@
 #include "Buzzer.hpp"
-#include "defs.h"
 #include "ActivityCounter.hpp"
 #include "hal/gpio.hpp"
 #include "hal/time.hpp"
@@ -10,8 +9,7 @@ Buzzer::Buzzer()
 
 void Buzzer::Setup()
 {
-    HAL::GpioModeOutput(BUZZER_PIN);
-    HAL::GpioWrite(BUZZER_PIN, true);
+    HAL::Gpio::BuzzerOn(false);
 
     _queue.Setup(8, sizeof(Melody));
 
@@ -20,7 +18,12 @@ void Buzzer::Setup()
 
 void Buzzer::Play(const Melody &melody)
 {
-    _queue.Send(&melody, 0);
+    // Count the melody as activity from the moment it is queued, so that the main
+    // loop can't go to sleep before the buzzer task has picked it up.
+    ActivityCounter::Instance().Begin();
+    if (!_queue.Send(&melody, 0)) {
+        ActivityCounter::Instance().End();
+    }
 }
 
 bool Buzzer::IsIdle()
@@ -42,35 +45,36 @@ void Buzzer::TaskLoop()
         if (!_queue.Receive(&melody))
             continue;
 
-        ActivityCounter::Scoped activity;
-
         uint8_t idx = 0;
-        bool state = true;
+        bool state = false;
 
         while (true) {
             if (!melody.sequence) {
-                HAL::GpioWrite(BUZZER_PIN, true);
+                HAL::Gpio::BuzzerOn(false);
+                ActivityCounter::Instance().End();
                 break; // melody finished
             }
 
             uint8_t duration = melody.sequence[idx];
 
             if (duration == 0) {
-                HAL::GpioWrite(BUZZER_PIN, true);
+                HAL::Gpio::BuzzerOn(false);
+                ActivityCounter::Instance().End();
                 break; // melody finished
             }
 
             if (idx >= melody.interrupt_idx) {
                 Melody next;
                 if (_queue.Receive(&next, 0)) {
+                    ActivityCounter::Instance().End(); // the interrupted melody
                     melody = next;
                     idx = 0;
-                    state = true;
+                    state = false;
                     continue;
                 }
             }
 
-            HAL::GpioWrite(BUZZER_PIN, state);
+            HAL::Gpio::BuzzerOn(state);
 
             state = !state;
             idx++;

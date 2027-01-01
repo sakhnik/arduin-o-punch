@@ -2,6 +2,7 @@
 
 #include "../lib/aop/aop/PunchCard.hpp"
 #include <emscripten/bind.h>
+#include <emscripten/em_macros.h>
 #include <emscripten/em_js.h>
 
 using namespace emscripten;

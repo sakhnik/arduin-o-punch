@@ -1,9 +1,10 @@
 #pragma once
 
 #include "aop/Recorder.hpp"
-#include "hal/mutex.hpp"
 #include "aop/PunchCard.hpp"
 #include "aop/DateTime.hpp"
+#include "hal/mutex.hpp"
+#include "hal/prefs.hpp"
 
 #include <array>
 #include <functional>
@@ -83,15 +84,13 @@ private:
     std::array<OnChangeT, 4> watchers = {};
 
     HAL::Mutex _dataMx;
-    uint8_t _id = 1;
-    KeyT _key = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+    uint8_t _id = HAL::Prefs::ID_DEFAULT;
+    KeyT _key = HAL::Prefs::KEY_DEFAULT;
     KeysT _knownKeys;
 
-    static constexpr const uint16_t DEFAULT_ACTIVE_MINUTES = 10;
-    uint16_t _active_minutes = DEFAULT_ACTIVE_MINUTES;
+    uint16_t _active_minutes = HAL::Prefs::T_ACT_M_DEFAULT;
     uint32_t _active_ms = 60000ul * _active_minutes;
-    static constexpr const uint16_t DEFAULT_ECO_MINUTES = 3 * 60;
-    uint16_t _eco_minutes = DEFAULT_ECO_MINUTES;
+    uint16_t _eco_minutes = HAL::Prefs::T_ECO_M_DEFAULT;
     uint32_t _eco_ms = 60000ul * _eco_minutes;
 
 #if defined(ENABLE_WIFI) && ENABLE_WIFI

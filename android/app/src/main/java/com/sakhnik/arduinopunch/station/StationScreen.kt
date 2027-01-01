@@ -14,10 +14,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sakhnik.arduinopunch.card.CardViewModel
 
 @Composable
-fun StationScreen() {
+fun StationScreen(cardViewModel: CardViewModel) {
     val viewModel: StationViewModel = viewModel()
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -66,6 +69,7 @@ fun StationScreen() {
         }
 
     } else {
-        ShellScreen(viewModel)
+        val keyHex by cardViewModel.keyHex.collectAsState()
+        ShellScreen(viewModel, keyHex)
     }
 }

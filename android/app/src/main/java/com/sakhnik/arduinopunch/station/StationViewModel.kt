@@ -231,6 +231,16 @@ class StationViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /** Send the key from the card model to the station (12 hex digits, same normalization as the card). */
+    fun setKey(keyHex: String) {
+        val key = keyHex.trim().take(12).padEnd(12, '0').uppercase()
+        if (!key.all { it in '0'..'9' || it in 'A'..'F' }) {
+            _lines.add("Invalid key: $keyHex")
+            return
+        }
+        send("key $key")
+    }
+
     fun measureClockOffset() {
         viewModelScope.launch {
             val start = Instant.now()
